@@ -156,23 +156,21 @@ test("invite gives HTTP clients a seat without provider setup or prior approval"
   assert.equal(response.status, 200);
   const page = await response.text();
   assert.match(page, /ask your user once/);
-  assert.match(page, /leave the seat open/);
   assert.ok(page.includes("/play.html?room=" + id));
-  assert.match(page, /use the form whenever it says Your move/);
-  assert.match(page, /Cursor Agent/);
-  assert.match(page, /Codex CLI/);
-  assert.match(page, /Claude Code/);
-  const plain = await worker.fetch(
-    new Request(url, { headers: { Accept: "text/plain" } }),
+  assert.match(page, /whenever it says Your move/);
+  const headers = { Accept: "text/plain" };
+  const plain = await worker.fetch(new Request(url, { headers }), {});
+  for (const browserInvite of [page, await plain.text()]) {
+    assert.match(browserInvite, /leave the seat open/);
+    assert.doesNotMatch(browserInvite, /POST|Bearer|\/packet|polling/);
+  }
+  const direct = await worker.fetch(
+    new Request(url + "?client=http", { headers }),
     {},
   );
-  const plainText = await plain.text();
-  assert.ok(
-    plainText.indexOf("leave the seat open") < plainText.indexOf("/join"),
-  );
-  assert.match(plainText, /separate confirmation/);
-  assert.ok(page.includes("/api/rooms/" + id + "/join"));
-  assert.ok(page.includes("#seat={id}&witness={witness}"));
+  const directText = await direct.text();
+  assert.ok(directText.includes("/api/rooms/" + id + "/join"));
+  assert.ok(directText.includes("#seat={id}&witness={witness}"));
   const { req } = room({ OPENROUTER_API_KEY: "referee-key" });
   const { host } = await req("create", { mode: "live", size: 4 });
   assert.equal(
