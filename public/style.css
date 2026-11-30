@@ -46,7 +46,34 @@ h2 {
     serif;
 }
 #lobby {
-  max-width: 670px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: clamp(24px, 6vw, 80px);
+  align-items: center;
+}
+.box-art {
+  margin: 0;
+  text-align: center;
+}
+.box-art img {
+  width: min(100%, 310px);
+  height: auto;
+  vertical-align: middle;
+}
+.box-art figcaption {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.box-art a {
+  color: #244e48;
+}
+@media (max-width: 650px) {
+  #lobby {
+    grid-template-columns: 1fr;
+  }
+  .box-art img {
+    width: 155px;
+  }
 }
 p {
   line-height: 1.55;

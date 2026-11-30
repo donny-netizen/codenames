@@ -1,13 +1,5 @@
-import {
-  act,
-  assign,
-  begin,
-  check,
-  demoKey,
-  demoWords,
-  log,
-  validateBoard,
-} from "./game.js";
+import { dealKey, dealWords } from "./deal.js";
+import { act, assign, begin, check, log, validateBoard } from "./game.js";
 
 const json = (v, status = 200) =>
   Response.json(v, {
@@ -134,7 +126,7 @@ function action(g, s, token, a) {
       g,
       "room",
       "Referee",
-      "Roles assigned. Waiting for the key and starting signal.",
+      "Roles assigned. The referee can start the round.",
     );
   }
 }
@@ -151,15 +143,6 @@ const modelList = (env) =>
       ]
         .map((s) => s.trim())
         .filter(Boolean);
-function formatPhoto(str) {
-  check(
-    typeof str === "string" &&
-      str.length <= 520000 &&
-      /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(str),
-    "Use a JPEG, PNG or WebP image under 380 KB.",
-  );
-  return str;
-}
 function demoAction(g, s) {
   if (g.stage === "identify") {
     const names = ["Atlas", "Birch", "Cedar", "Delta", "Ember", "Frost"];
@@ -267,24 +250,18 @@ export class GameRoom {
           "Set ROOM_HOST_CODE before enabling hosted play.",
           503,
         );
-      const words = b.mode === "practice" ? demoWords : b.words;
-      validateBoard(words, demoKey);
       g = {
         host: secret(),
         size: b.size,
         mode: b.mode,
         status: "lobby",
         seats: [],
-        words: words.map((x) => x.trim().toUpperCase()),
+        words: dealWords(),
         log: [],
         calls: 0,
         token: 0,
         expires: Date.now() + lifespan,
       };
-      if (b.boardPhoto) {
-        this.write("board", formatPhoto(b.boardPhoto));
-        g.boardPhoto = true;
-      }
       await this.save(g);
       return json({ host: g.host }, 201);
     }
@@ -327,7 +304,10 @@ export class GameRoom {
         "Private key.",
         403,
       );
-      return json({ image: this.read(api) });
+      return json({
+        image: this.read(api),
+        ...(api === "key" ? { colors: g.key ?? null } : {}),
+      });
     }
     if (api === "mcp") return this.mcp(g, agent, method, b);
     check(method === "POST", "POST required.", 405);
@@ -414,14 +394,13 @@ export class GameRoom {
     } else if (api === "start") {
       admin();
       check(g.status === "ready", "Wait for role assignment.", 409);
-      const key = g.mode === "practice" ? demoKey : b.key;
+      const key = dealKey();
       validateBoard(g.words, key);
-      if (b.keyPhoto) this.write("key", formatPhoto(b.keyPhoto));
       g.key = key;
       const epoch = g.token;
       begin(g);
       g.token += epoch;
-      log(g, "room", "Referee", "Round started.");
+      log(g, "room", "Referee", g.team + " starts with nine tiles.");
     } else if (api === "pause") {
       check(host || witness, "Witness or referee required.", 403);
       check(typeof b.value === "boolean", "Invalid pause.");
@@ -474,16 +453,22 @@ export class GameRoom {
     if (b.method === "tools/list")
       return result({
         tools: [
-          {
-            name: "read_photo",
-            description:
-              "Read the board image or, for an assigned spymaster, the private key image.",
-            inputSchema: {
-              type: "object",
-              properties: { which: { type: "string", enum: ["board", "key"] } },
-              required: ["which"],
-            },
-          },
+          ...(g.boardPhoto || (s.role === "Spymaster" && this.read("key"))
+            ? [
+                {
+                  name: "read_photo",
+                  description:
+                    "Read the board image or, for an assigned spymaster, the private key image.",
+                  inputSchema: {
+                    type: "object",
+                    properties: {
+                      which: { type: "string", enum: ["board", "key"] },
+                    },
+                    required: ["which"],
+                  },
+                },
+              ]
+            : []),
           {
             name: "read_turn",
             description:

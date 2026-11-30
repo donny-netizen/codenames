@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { GameRoom } from "../worker/room.js";
-import { demoKey, demoWords, assign } from "../worker/game.js";
+import { assign, validateBoard } from "../worker/game.js";
 
 function room(env = {}) {
   const db = new DatabaseSync(":memory:");
@@ -71,7 +71,6 @@ test("remote seat returns for a later turn, role privacy, pause and replay", asy
   const { host } = await req("create", {
     size: 4,
     mode: "live",
-    words: demoWords,
   });
   const seats = [];
   for (let i = 0; i < 4; i++) {
@@ -103,29 +102,19 @@ test("remote seat returns for a later turn, role privacy, pause and replay", asy
     );
     current = await state();
   }
-  const image = "data:image/png;base64,aGVsbG8=";
-  await req("start", { key: demoKey, keyPhoto: image }, host);
+  await req("start", {}, host);
+  const key = (await req("key", null, host)).colors;
+  validateBoard(current.words, key);
+  assert.equal(current.words.length, 25);
   assert.equal((await req("key")).status, 403);
   current = await state();
   for (const s of seats) {
     let r = current.seats.find((x) => x.id === s.id).role;
     assert.equal((await req("key", null, s.witness)).status, 403);
     const p = await req("packet", null, s.agent);
+    assert.deepEqual(p.state.words, current.words);
     assert.equal(!!p.privateKey, r === "Spymaster");
-    const m = await req(
-      "mcp",
-      {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name: "read_photo", arguments: { which: "key" } },
-      },
-      s.agent,
-    );
-    assert.equal(
-      m.result.content[0].type,
-      r === "Spymaster" ? "image" : "text",
-    );
+    if (p.privateKey) assert.deepEqual(p.privateKey, key);
   }
   const original = await actor();
   const old = current.token;
@@ -149,9 +138,9 @@ test("remote seat returns for a later turn, role privacy, pause and replay", asy
     assert.equal((await req("action", b, s.agent)).status, 409);
   }
   await play({ word: "Botany", count: 1 });
-  await play({ tile: demoKey.indexOf("Neutral") });
+  await play({ tile: key.indexOf("Neutral") });
   await play({ word: "Curious", count: 1 });
-  await play({ tile: demoKey.lastIndexOf("Neutral") });
+  await play({ tile: key.lastIndexOf("Neutral") });
   current = await state();
   assert.equal(current.actor, original.id);
   await play({ word: "Forestland", count: 2 });
@@ -165,13 +154,9 @@ test("configured cloud model consumes only active calls and pauses on provider e
     ROOM_HOST_CODE: "test",
   };
   const { req, service } = room(env);
-  assert.equal(
-    (await req("create", { mode: "live", words: demoWords, size: 4 })).status,
-    403,
-  );
+  assert.equal((await req("create", { mode: "live", size: 4 })).status, 403);
   const { host } = await req("create", {
     mode: "live",
-    words: demoWords,
     size: 4,
     code: "test",
   });
@@ -187,4 +172,26 @@ test("configured cloud model consumes only active calls and pauses on provider e
   assert.equal(g.seats.find((s) => s.id === g.actor).paused, true);
   await service.alarm();
   assert.equal((await req("state")).calls, 2);
+});
+
+test("word draws and fifteen-card private decks", async () => {
+  const { dealWords, makeKeyDeck } = await import("../worker/deal.js");
+  const { WORDS } = await import("../worker/words.js");
+  assert.equal(WORDS.length, 900);
+  assert.equal(new Set(WORDS).size, WORDS.length);
+  for (let i = 0; i < 20; i++) {
+    const words = dealWords(),
+      deck = makeKeyDeck();
+    assert.equal(new Set(words).size, 25);
+    assert.ok(words.every((w) => WORDS.includes(w)));
+    assert.equal(deck.length, 15);
+    assert.equal(new Set(deck.map((card) => card.join(","))).size, 15);
+    let previous;
+    for (const card of deck) {
+      validateBoard(words, card);
+      const red = card.filter((c) => c === "Red").length;
+      assert.notEqual(red, previous);
+      previous = red;
+    }
+  }
 });

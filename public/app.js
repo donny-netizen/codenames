@@ -33,21 +33,6 @@ async function api(op, body, credential) {
   if (!res.ok) throw Error(v.error || "Room unavailable.");
   return v;
 }
-async function photo(file) {
-  if (!file?.size) return undefined;
-  const src = await createImageBitmap(file);
-  const scale = Math.min(1, 1250 / Math.max(src.width, src.height));
-  const c = document.createElement("canvas");
-  c.width = src.width * scale;
-  c.height = src.height * scale;
-  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
-  src.close();
-  for (const q of [0.8, 0.6, 0.4]) {
-    const value = c.toDataURL("image/jpeg", q);
-    if (value.length < 510000) return value;
-  }
-  throw Error("Choose a smaller photo.");
-}
 function onForm(id, fn) {
   $(id).onsubmit = async (e) => {
     e.preventDefault();
@@ -70,12 +55,6 @@ onForm("create", async (f) => {
     size: Number(f.get("size")),
     mode: f.get("mode"),
     code: f.get("code"),
-    words: f
-      .get("words")
-      .split(/[,\n]+/)
-      .map((x) => x.trim())
-      .filter(Boolean),
-    boardPhoto: await photo(f.get("photo")),
   });
   remember({ host: room.host }, room.id);
   location.search = "?room=" + room.id;
@@ -83,20 +62,6 @@ onForm("create", async (f) => {
 onForm("join", async (f) => {
   const v = await api("join", Object.fromEntries(f));
   remember(v);
-  await refresh();
-});
-onForm("deal", async (f) => {
-  const map = { R: "Red", B: "Blue", N: "Neutral", A: "Assassin" };
-  const key = [...f.get("key").toUpperCase().replace(/[\s,]/g, "")].map(
-    (c) => map[c],
-  );
-  await api(
-    "start",
-    { key, keyPhoto: await photo(f.get("photo")) },
-    data().host,
-  );
-  f.delete("photo");
-  $("deal").reset();
   await refresh();
 });
 function button(parent, label, run) {
@@ -213,8 +178,12 @@ function render(g) {
   if (host) {
     if (g.status === "lobby" && g.mode === "practice")
       button(h, "Seat practice players", () => cmd("fill", {}));
-    if (g.status === "ready" && g.mode === "practice")
-      button(h, "Start practice round", () => cmd("start", {}));
+    if (g.status === "ready")
+      button(
+        h,
+        g.mode === "practice" ? "Start practice round" : "Start round",
+        () => cmd("start", {}),
+      );
     if (g.status === "playing")
       button(h, g.paused ? "Resume room" : "Pause room", () =>
         cmd("pause", { value: !g.paused }),
@@ -227,7 +196,6 @@ function render(g) {
       }
     });
   }
-  $("deal").hidden = !(host && g.status === "ready" && g.mode === "live");
   const list = $("log");
   list.replaceChildren(
     ...g.log.map((l) => {

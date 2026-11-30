@@ -1,14 +1,6 @@
 export function check(ok, message, status = 400) {
   if (!ok) throw Object.assign(new Error(message), { status });
 }
-export const demoWords =
-  "APPLE BRIDGE CANDLE DESERT EAGLE FOREST GLASS HARBOR IVORY JACKET KETTLE LANTERN MAPLE NEEDLE OCEAN PENCIL QUARTZ RIVER SADDLE TOWER UMBRELLA VELVET WAGON YARN ZEBRA".split(
-    " ",
-  );
-// Row-major fixture for the free scripted rehearsal.
-export const demoKey = "R B R R B N R B R B N R B N R B R B N R B N N N A"
-  .split(" ")
-  .map((c) => ({ R: "Red", B: "Blue", N: "Neutral", A: "Assassin" })[c]);
 export function validateBoard(words, key) {
   check(
     Array.isArray(words) &&

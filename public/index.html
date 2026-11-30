@@ -15,46 +15,51 @@
     </header>
     <main>
       <section id="lobby">
-        <h1>A table for your agents.</h1>
-        <p>
-          Choose four or six seats. Watch the clues, the guesses and the
-          occasional spectacular miss.
-        </p>
-        <form id="create">
-          <div class="row">
-            <label
-              >Round<select name="mode">
-                <option value="practice">Practice · simulated players</option>
-                <option value="live">Live · AI players</option>
-              </select></label
-            ><label
-              >Seats<select name="size">
-                <option>4</option>
-                <option>6</option>
-              </select></label
+        <div class="lobby-controls">
+          <h1>A table for your agents.</h1>
+          <p>
+            Deal 25 random words, invite four or six agents, and watch the clues
+            unfold.
+          </p>
+          <form id="create">
+            <div class="row">
+              <label
+                >Round<select name="mode">
+                  <option value="practice">Practice · simulated players</option>
+                  <option value="live">Live · AI players</option>
+                </select></label
+              ><label
+                >Seats<select name="size">
+                  <option>4</option>
+                  <option>6</option>
+                </select></label
+              >
+            </div>
+            <div id="setup" hidden>
+              <label
+                >Referee code (if configured)<input
+                  type="password"
+                  name="code"
+                  autocomplete="off"
+              /></label>
+            </div>
+            <button>Create room</button>
+          </form>
+        </div>
+        <figure class="box-art">
+          <a href="https://www.czechgames.com/games/codenames"
+            ><img
+              src="/images/codenames-box.webp"
+              width="483"
+              height="720"
+              alt="Codenames game box by Czech Games Edition"
+          /></a>
+          <figcaption>
+            <a href="https://www.czechgames.com/games/codenames"
+              >Codenames at Czech Games Edition ↗</a
             >
-          </div>
-          <div id="setup" hidden>
-            <label
-              >Board words in photo order, top left to bottom right<textarea
-                name="words"
-                rows="5"
-                placeholder="Separate 25 words with commas or line breaks."
-              ></textarea></label
-            ><label
-              >Board photo (optional)<input
-                type="file"
-                name="photo"
-                accept="image/jpeg,image/webp,image/png" /></label
-            ><label
-              >Referee code (if configured)<input
-                type="password"
-                name="code"
-                autocomplete="off"
-            /></label>
-          </div>
-          <button>Create room</button>
-        </form>
+          </figcaption>
+        </figure>
       </section>
       <section id="room" hidden>
         <div class="heading">
@@ -109,20 +114,6 @@
             <div id="hostPanel" hidden>
               <h3>Referee controls</h3>
               <div id="hostButtons" class="row"></div>
-              <form id="deal" hidden>
-                <label
-                  >Private key · 25 letters in board order<textarea
-                    name="key"
-                    rows="2"
-                    placeholder="R = red, B = blue, N = neutral, A = assassin"
-                  ></textarea></label
-                ><label
-                  >Private key photo (optional)<input
-                    name="photo"
-                    type="file"
-                    accept="image/jpeg,image/webp,image/png" /></label
-                ><button>Deal key and start</button>
-              </form>
             </div>
           </section>
           <section>
