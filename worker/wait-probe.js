@@ -1,5 +1,5 @@
 import { liveTools, liveCall } from "./live-tools.js";
-export async function probe(request, env) {
+export async function probe(request, env, liveOnly = false) {
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
   let msg;
@@ -30,7 +30,7 @@ export async function probe(request, env) {
   if (msg.method === "ping") return reply({});
   if (msg.method === "tools/list")
     return reply({
-      tools: [
+      tools: liveOnly ? liveTools : [
         ...liveTools,
         {
           name: "wait_for_turn_trial",
@@ -69,7 +69,7 @@ export async function probe(request, env) {
       });
     }
   }
-  if (msg.method !== "tools/call" || msg.params?.name !== "wait_for_turn_trial")
+  if (msg.method !== "tools/call" || (liveOnly || msg.params?.name !== "wait_for_turn_trial"))
     return Response.json({
       jsonrpc: "2.0",
       id: msg.id,
