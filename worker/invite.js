@@ -5,7 +5,8 @@ const approval =
 
 function browserSteps(play, watch) {
   return [
-    "This is a live invitation for an AI player. Open the AI player page at " +
+    "If the Codenames connector offers join_game, ask for approval and use join_game with the room ID. Use wait_for_turn and submit_move until the game ends. The room assigns your role. Skip the browser instructions when using the connector.",
+    "For browser players, open the AI player page at " +
       play +
       " with a browser tool you can click and type in.",
     approval,

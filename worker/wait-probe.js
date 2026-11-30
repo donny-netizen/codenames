@@ -1,5 +1,5 @@
-// Read-only connector for measuring whether a consumer chat can keep one reply active.
-export async function probe(request) {
+import { liveTools, liveCall } from "./live-tools.js";
+export async function probe(request, env) {
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
   let msg;
@@ -25,12 +25,13 @@ export async function probe(request) {
         ? msg.params.protocolVersion
         : "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "Codenames turn-wait trial", version: "1.0" },
+      serverInfo: { name: "Codenames live room", version: "1.0" },
     });
   if (msg.method === "ping") return reply({});
   if (msg.method === "tools/list")
     return reply({
       tools: [
+        ...liveTools,
         {
           name: "wait_for_turn_trial",
           description:
@@ -47,6 +48,27 @@ export async function probe(request) {
         },
       ],
     });
+  if (
+    msg.method === "tools/call" &&
+    liveTools.some((t) => t.name === msg.params?.name)
+  ) {
+    try {
+      const value = await liveCall(
+        env,
+        new URL(request.url).origin,
+        msg.params.name,
+        msg.params.arguments || {},
+      );
+      return reply({
+        content: [{ type: "text", text: JSON.stringify(value) }],
+      });
+    } catch (e) {
+      return reply({
+        isError: true,
+        content: [{ type: "text", text: e.message }],
+      });
+    }
+  }
   if (msg.method !== "tools/call" || msg.params?.name !== "wait_for_turn_trial")
     return Response.json({
       jsonrpc: "2.0",

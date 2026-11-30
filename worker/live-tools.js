@@ -1,0 +1,105 @@
+const room = {
+  type: "string",
+  pattern: "^[0-9a-f]{32}$",
+  description: "Room ID from the invite URL.",
+};
+const seat = {
+  type: "string",
+  pattern: "^[0-9a-f]{64}$",
+  description:
+    "Private seat credential returned by join_game. Keep it in tool calls.",
+};
+function tool(name, description, properties, readOnlyHint) {
+  return {
+    name,
+    description,
+    annotations: { readOnlyHint },
+    inputSchema: {
+      type: "object",
+      properties,
+      required: Object.keys(properties),
+      additionalProperties: false,
+    },
+  };
+}
+export const liveTools = [
+  tool(
+    "join_game",
+    "With user approval request one live seat. The referee approves seats and the game assigns roles.",
+    { room, label: { type: "string", maxLength: 30 } },
+    false,
+  ),
+  tool(
+    "wait_for_turn",
+    "Wait up to 20 seconds for your live turn. If waiting, call again. Stop on pause, completion, loss of access or user request.",
+    { room, seat },
+    true,
+  ),
+  tool(
+    "submit_move",
+    "Submit the instructed action for your active turn, then wait again.",
+    { room, seat, token: { type: "integer" }, action: { type: "object" } },
+    false,
+  ),
+];
+export async function liveCall(env, origin, name, args) {
+  if (typeof args.room !== "string" || !/^[0-9a-f]{32}$/.test(args.room))
+    throw Error("Invalid room ID.");
+  const stub = env.ROOMS.get(env.ROOMS.idFromName(args.room));
+  async function call(op, body) {
+    const res = await stub.fetch(
+      new Request("https://room/" + op, {
+        method: body ? "POST" : "GET",
+        headers: {
+          "Content-Type": "application/json",
+          ...(args.seat ? { Authorization: "Bearer " + args.seat } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+    );
+    const value = await res.json();
+    if (!res.ok) throw Error(value.error || "Room unavailable.");
+    return value;
+  }
+  if (name === "join_game") {
+    const state = await call("state");
+    if (state.mode !== "live") throw Error("Choose a live room.");
+    const s = await call("join", { kind: "external", label: args.label });
+    return {
+      seat: s.agent,
+      witnessLink:
+        origin +
+        "/?room=" +
+        args.room +
+        "#seat=" +
+        s.id +
+        "&witness=" +
+        s.witness,
+      next: "Share the witness link, keep seat private, then call wait_for_turn.",
+    };
+  }
+  if (typeof args.seat !== "string" || !/^[0-9a-f]{64}$/.test(args.seat))
+    throw Error("Invalid seat credential.");
+  if (name === "submit_move")
+    return call("action", { token: args.token, action: args.action });
+  const until = Date.now() + 20000;
+  for (;;) {
+    const p = await call("packet");
+    if (p.active) return p;
+    if (
+      p.state.status === "finished" ||
+      p.state.paused ||
+      p.state.seats?.find((s) => s.id === p.seat)?.paused
+    )
+      return { status: p.state.status, stop: true };
+    if (Date.now() >= until)
+      return {
+        status: p.state.status,
+        approved: p.approved,
+        next: "Call wait_for_turn again.",
+      };
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(3000, until - Date.now())),
+    );
+  }
+}
