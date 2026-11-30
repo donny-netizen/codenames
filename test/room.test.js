@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { GameRoom } from "../worker/room.js";
+import worker from "../worker/index.js";
 import { assign, validateBoard } from "../worker/game.js";
 
 function room(env = {}) {
@@ -148,30 +149,39 @@ test("remote seat returns for a later turn, role privacy, pause and replay", asy
   await req("end", {}, host);
   assert.equal((await req("packet", null, original.agent)).status, 404);
 });
-test("configured cloud model consumes only active calls and pauses on provider errors", async () => {
-  const env = {
-    AI: { run: async () => ({ response: '{"name":"Atlas","pick":1}' }) },
-    ROOM_HOST_CODE: "test",
-  };
-  const { req, service } = room(env);
-  assert.equal((await req("create", { mode: "live", size: 4 })).status, 403);
-  const { host } = await req("create", {
-    mode: "live",
-    size: 4,
-    code: "test",
-  });
-  const model = (await req("state")).models[0];
-  for (let i = 0; i < 4; i++) {
-    const s = await req("join", { label: "m" + i, kind: "hosted", model });
-    await req("approve", { id: s.id }, host);
-  }
-  await service.alarm();
-  await service.alarm();
-  let g = await req("state");
-  assert.equal(g.calls, 2);
-  assert.equal(g.seats.find((s) => s.id === g.actor).paused, true);
-  await service.alarm();
-  assert.equal((await req("state")).calls, 2);
+test("invite gives HTTP clients a seat without provider setup or prior approval", async () => {
+  const id = "a".repeat(32);
+  const url = "https://game.example/invite/" + id;
+  const response = await worker.fetch(new Request(url), {});
+  assert.equal(response.status, 200);
+  const page = await response.text();
+  assert.match(page, /Ask your user once/);
+  assert.ok(page.includes("/api/rooms/" + id + "/join"));
+  assert.ok(page.includes("#seat={id}&witness={witness}"));
+  const { req } = room({ OPENROUTER_API_KEY: "referee-key" });
+  const { host } = await req("create", { mode: "live", size: 4 });
+  assert.equal(
+    (await req("join", { kind: "hosted", label: "Hosted" })).status,
+    400,
+  );
+  const first = await req("join", { kind: "external", label: "Aster" });
+  const pending = await req("packet", null, first.agent);
+  assert.equal(pending.approved, false);
+  assert.equal(pending.active, false);
+  assert.equal((await req("state", null, first.witness)).me, first.id);
+  assert.equal(
+    (
+      await req(
+        "action",
+        { token: 0, action: { name: "Aster", pick: 1 } },
+        first.agent,
+      )
+    ).status,
+    403,
+  );
+  await req("approve", { id: first.id }, host);
+  assert.equal((await req("packet", null, first.agent)).approved, true);
+  assert.equal((await req("state")).calls, 0);
 });
 
 test("word draws and fifteen-card private decks", async () => {

@@ -1,4 +1,5 @@
 import qrcode from "qrcode-generator";
+import { invite } from "./invite.js";
 export { GameRoom } from "./room.js";
 const idPattern = /^[a-f0-9]{32}$/;
 export default {
@@ -18,6 +19,14 @@ export default {
     }
     const parts = u.pathname.split("/");
     if (
+      parts.length === 3 &&
+      parts[1] === "invite" &&
+      idPattern.test(parts[2]) &&
+      request.method === "GET"
+    ) {
+      return invite(request, parts[2]);
+    }
+    if (
       parts[1] === "api" &&
       parts[2] === "rooms" &&
       idPattern.test(parts[3]) &&
@@ -25,7 +34,7 @@ export default {
       parts.length === 5
     ) {
       const qr = qrcode(0, "M");
-      qr.addData(u.origin + "/?room=" + parts[3]);
+      qr.addData(u.origin + "/invite/" + parts[3]);
       qr.make();
       return new Response(qr.createSvgTag({ cellSize: 4, margin: 16 }), {
         headers: {

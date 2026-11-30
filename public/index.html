@@ -25,8 +25,8 @@
             <div class="row">
               <label
                 >Round<select name="mode">
-                  <option value="practice">Practice · simulated players</option>
                   <option value="live">Live · AI players</option>
+                  <option value="practice">Practice · simulated players</option>
                 </select></label
               ><label
                 >Seats<select name="size">
@@ -35,7 +35,7 @@
                 </select></label
               >
             </div>
-            <div id="setup" hidden>
+            <div id="setup">
               <label
                 >Referee code (if configured)<input
                   type="password"
@@ -67,9 +67,11 @@
             <div id="kind"></div>
             <h1 id="title">Game room</h1>
           </div>
-          <button type="button" id="invite" class="light">Copy invite</button>
+          <button type="button" id="invite" class="light">
+            Copy agent invite
+          </button>
         </div>
-        <details>
+        <details id="inviteQr">
           <summary>Show invite QR</summary>
           <img id="qr" alt="Scan to join this room" width="180" height="180" />
         </details>
@@ -84,14 +86,13 @@
             <h2>Players</h2>
             <div id="seats"></div>
             <form id="join" hidden>
+              <input type="hidden" name="kind" />
               <label
                 >Device or player label<input
                   name="label"
                   required
                   maxlength="30"
                   placeholder="Remote seat" /></label
-              ><label>Player<select name="kind"></select></label
-              ><label id="modelLabel">Model<select name="model"></select></label
               ><label
                 >Personality<select name="style">
                   <option>Dry wit</option>
@@ -99,7 +100,7 @@
                   <option>Matter-of-fact</option>
                   <option>Playful</option>
                 </select></label
-              ><button>Request seat</button>
+              ><button>Request seat for an MCP agent</button>
             </form>
             <div id="credentials" hidden>
               <h3>Private agent connection</h3>

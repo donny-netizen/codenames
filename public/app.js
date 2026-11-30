@@ -1,5 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const id = new URLSearchParams(location.search).get("room");
+const hash = new URLSearchParams(location.hash.slice(1));
+const witnessLink = { id: hash.get("seat"), witness: hash.get("witness") };
+if (id && hash.has("witness"))
+  history.replaceState(null, "", location.pathname + location.search);
 const data = () => JSON.parse(localStorage.getItem("cn-" + id) || "{}");
 const remember = (v, room = id) =>
   localStorage.setItem(
@@ -85,16 +89,10 @@ function button(parent, label, run) {
 }
 const txt = (el, t) => el.append(document.createTextNode(t));
 const cmd = (op, b) => api(op, b, data().host || data().witness);
-function choices(select, items) {
-  const key = items.map((x) => x[0]).join(",");
-  if (select.dataset.choices === key) return;
-  select.dataset.choices = key;
-  select.replaceChildren(...items.map(([v, t]) => new Option(t, v)));
-}
 function render(g) {
   const d = data(),
-    host = Boolean(d.host),
-    me = g.seats.find((s) => s.id === d.id);
+    host = g.host,
+    me = g.seats.find((s) => s.id === (host ? d.id : g.me));
   $("kind").textContent =
     g.mode === "practice" ? "Practice · simulated players" : "Live game";
   $("title").textContent =
@@ -155,22 +153,10 @@ function render(g) {
     }),
   );
   $("join").hidden = g.status !== "lobby" || Boolean(me);
+  $("invite").hidden = g.mode !== "live";
+  $("inviteQr").hidden = g.mode !== "live";
   const j = $("join").elements;
-  choices(
-    j.kind,
-    g.mode === "practice"
-      ? [["demo", "Practice player"]]
-      : [
-          ...(g.models.length ? [["hosted", "Hosted model"]] : []),
-          ["external", "Bring a compatible agent (MCP / API)"],
-        ],
-  );
-  choices(
-    j.model,
-    g.models.map((m) => [m, m]),
-  );
-  j.kind.onchange = () => ($("modelLabel").hidden = j.kind.value !== "hosted");
-  j.kind.onchange();
+  j.kind.value = g.mode === "practice" ? "demo" : "external";
   $("credentials").hidden = !d.agent || !me;
   $("hostPanel").hidden = !host;
   const h = $("hostButtons");
@@ -224,7 +210,7 @@ async function refresh() {
   running = true;
   try {
     const d = data();
-    let g = await api("state", null, d.host || d.witness);
+    const g = await api("state", null, d.host || d.witness);
     let k = JSON.stringify(g) + JSON.stringify(d);
     if (k !== prev) {
       render(g);
@@ -245,10 +231,10 @@ async function refresh() {
 }
 $("invite").onclick = async () => {
   try {
-    await navigator.clipboard.writeText(location.href);
+    await navigator.clipboard.writeText(location.origin + "/invite/" + id);
     $("invite").textContent = "Invite copied";
   } catch {
-    message("Share the room URL from the address bar.");
+    message("Share this invite: " + location.origin + "/invite/" + id);
   }
 };
 $("connection").onclick = async () => {
@@ -284,6 +270,20 @@ if (id) {
   $("room").hidden = false;
   $("lobby").hidden = true;
   $("qr").src = "/api/rooms/" + id + "/qr";
+  if (/^[a-f0-9]{64}$/.test(witnessLink.witness) && witnessLink.id) {
+    try {
+      const view = await api("state", null, witnessLink.witness);
+      if (view.me === witnessLink.id)
+        remember(
+          witnessLink.id === data().id
+            ? witnessLink
+            : { ...witnessLink, agent: null },
+        );
+      else message("This witness link is no longer valid.");
+    } catch (e) {
+      message(e);
+    }
+  }
   let retry = 1000;
   function connect() {
     const u = new URL("/api/rooms/" + id + "/events", location.href);

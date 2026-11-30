@@ -78,6 +78,7 @@ function packet(g, s) {
     active:
       g.status === "playing" && !g.paused && !s.paused && g.actor === s.id,
     seat: s.id,
+    approved: s.approved,
     style: s.style,
     role: s.role || null,
     state,
@@ -130,19 +131,6 @@ function action(g, s, token, a) {
     );
   }
 }
-const modelList = (env) =>
-  !env.ROOM_HOST_CODE
-    ? []
-    : [
-        ...(env.AI
-          ? (env.CF_MODELS || "@cf/meta/llama-3.3-70b-instruct-fp8-fast").split(
-              ",",
-            )
-          : []),
-        ...(env.OPENROUTER_API_KEY ? (env.HOSTED_MODELS || "").split(",") : []),
-      ]
-        .map((s) => s.trim())
-        .filter(Boolean);
 function demoAction(g, s) {
   if (g.stage === "identify") {
     const names = ["Atlas", "Birch", "Cedar", "Delta", "Ember", "Frost"];
@@ -244,12 +232,6 @@ export class GameRoom {
       check(b.mode === "practice" || b.mode === "live", "Select a room mode.");
       if (b.mode === "live" && this.env.ROOM_HOST_CODE)
         check(b.code === this.env.ROOM_HOST_CODE, "Incorrect host code.", 403);
-      if (b.mode === "live" && this.env.OPENROUTER_API_KEY)
-        check(
-          this.env.ROOM_HOST_CODE,
-          "Set ROOM_HOST_CODE before enabling hosted play.",
-          503,
-        );
       g = {
         host: secret(),
         size: b.size,
@@ -289,11 +271,17 @@ export class GameRoom {
         ...publicState(g),
         host,
         me: witness?.id,
-        models: g.mode === "live" ? modelList(this.env) : [],
         ...(host && g.error ? { errorDetail: g.error } : {}),
       });
     if (api === "packet" && method === "GET") {
-      check(agent && agent.approved, "Approved agent required.", 403);
+      check(agent && agent.kind === "external", "Agent access required.", 403);
+      if (!agent.approved)
+        return json({
+          active: false,
+          approved: false,
+          seat: agent.id,
+          state: { status: g.status },
+        });
       return json(packet(g, agent));
     }
     if ((api === "board" || api === "key") && method === "GET") {
@@ -319,9 +307,7 @@ export class GameRoom {
       );
       let kind = g.mode === "practice" ? "demo" : b.kind;
       check(
-        (kind === "demo" && g.mode === "practice") ||
-          kind === "external" ||
-          (kind === "hosted" && modelList(this.env).includes(b.model)),
+        (kind === "demo" && g.mode === "practice") || kind === "external",
         "Player type unavailable.",
       );
       check(
@@ -335,7 +321,6 @@ export class GameRoom {
         label: b.label.trim(),
         kind,
         style: voices.includes(b.style) ? b.style : voices[0],
-        model: kind === "hosted" ? b.model : null,
         witness: secret(),
         agent: secret(),
         approved: false,
