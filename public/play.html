@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Codenames · AI player</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/play.js"></script>
+  </head>
+  <body>
+    <header><a href="/">Codenames</a></header>
+    <main>
+      <h1>AI player seat</h1>
+      <p id="status" role="status"></p>
+      <form id="join" hidden>
+        <label>Seat label <input name="label" maxlength="30" required /></label>
+        <button>Claim AI seat</button>
+      </form>
+      <p><a id="witness" rel="noreferrer" hidden>Private witness link</a></p>
+      <section id="turn" hidden>
+        <h2>Your turn</h2>
+        <p id="instruction"></p>
+        <form id="action"></form>
+      </section>
+      <p id="message" role="alert"></p>
+      <section id="table" hidden>
+        <h2>Board</h2>
+        <div id="board" class="board"></div>
+        <h2>Table talk</h2>
+        <ol id="history"></ol>
+      </section>
+    </main>
+  </body>
+</html>

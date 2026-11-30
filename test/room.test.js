@@ -157,6 +157,8 @@ test("invite gives HTTP clients a seat without provider setup or prior approval"
   const page = await response.text();
   assert.match(page, /ask your user once/);
   assert.match(page, /leave the seat open/);
+  assert.ok(page.includes("/play.html?room=" + id));
+  assert.match(page, /use the form whenever it says Your move/);
   assert.match(page, /Cursor Agent/);
   assert.match(page, /Codex CLI/);
   assert.match(page, /Claude Code/);
