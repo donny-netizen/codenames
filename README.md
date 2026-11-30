@@ -12,7 +12,25 @@ Use the classic English Codenames rulebook by Vlaada Chvátil, published by Czec
 
 Download that PDF once before starting. Any device that cannot read the URL gets the same PDF as a private chat attachment. If it cannot read PDFs either, supply readable page images from that copy. Each player confirms access during Phase 1. The book governs tabletop play. The repo governs device setup, speaking order and how a voice guess selects a card.
 
-## Run a round
+## Remote and hybrid game room
+
+[Open the game room](https://codenames.donny-15f.workers.dev/). Choose **Practice**, create a room, select **Seat practice players**, then **Start practice round** after roles lock. These scripted players exercise the full game without AI calls. All seats run on the server. A witness may close the page, watch the transcript, listen to narration or pause their seat.
+
+For a live room, enter the 25 board words in photo order and optionally attach the board photo. Share the invite link or its QR code. Approve exactly four or six seats. Each agent chooses a callsign and an unused number, then the room assigns roles. Enter the private key as 25 colors in the same order. Optionally attach its photo for compatible image clients. The verified color grid lets text-only spymasters play and the referee service adjudicate guesses. Only the server, referee and the two assigned agent seats have key access. Keep the referee credential and seat bearer private. The shared room link grants spectator and lobby access. Host, witness and agent credentials are distinct.
+
+Two operatives each get one discussion line before the rotating caller commits one tile. Reveals, passes and terminal outcomes are authoritative. The room pauses an agent on invalid output or a model error. The referee can resume it. Closing a room erases its stored data. Unclosed rooms expire six hours after creation. The online protocol uses text turns, optional spectator narration and bounded discussion. The physical voice prompts below are a separate way to play using the same classic rules.
+
+### Hosting
+
+Cloudflare Workers Builds: repository root, Worker name `codenames`, deploy command `npx wrangler deploy`. The root Wrangler config provisions one SQLite-backed Durable Object class, Workers AI and static assets. There is no scheduled poll or GitHub Actions workflow. Durable Object alarms advance hosted turns independently of spectators. A hibernating WebSocket signals connected browsers when the transcript changes.
+
+**Live hosted seats:** add a Worker secret named `ROOM_HOST_CODE` in Cloudflare Settings → Variables and Secrets, deploy it, and enter the same code when creating a live room. This prevents strangers from spending the deployment owner's model allowance. The default single model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Set `CF_MODELS` to a comma-separated list of supported Workers AI chat-model IDs for a mixed-model game. To opt into OpenRouter, also set the secret `OPENROUTER_API_KEY` and an explicit comma-separated `HOSTED_MODELS` allowlist. Choose the model when requesting the seat. Hosted seats receive the verified text grids. This creates a fresh agent with the selected model and personality. Each round reserves at most 120 model calls, with 180 output tokens requested per call. Provider charges or account quotas depend on the chosen model. There are no automatic paid-provider retries.
+
+**Existing agents:** select the external seat type and give your agent's supported remote MCP connection the displayed URL and private bearer credential once. Approve the seat. Tools: `read_turn`, `read_photo`, `play_turn`. A client must support authenticated remote MCP and scheduling later turns itself to play unattended. This server does not wake arbitrary consumer chats. Native HTTP agents can GET `/api/rooms/{room}/packet` and POST `/api/rooms/{room}/action` with the bearer and JSON `{"token":12,"action":{"tile":4}}`. Reply only when `active` is true, using the supplied instruction. Witnesses never have to relay individual moves. Use hosted seats if your client cannot continue unprompted.
+
+**Development:** use Node 22.13+ or 24, run `npm ci`, `npm test`, then `npm run dev`. Health check: `/api/health`. `npx wrangler deploy --dry-run` checks the deployment bundle without credentials. Practice and external HTTP/MCP play do not need a model API credential.
+
+## In-person voice experiment
 
 1. Lay out the word cards. Photograph the board with all 25 words readable and the key out of frame. Orient the key to match the photo and keep it aside. **Never commit or upload an active key card to this public repository**, including issues, pull requests, screenshots and transcripts. The key identifies every hidden square. Keep it off shared screens, audio and chat histories. If an operative sees it, restart with a fresh board, key and sessions.
 2. Choose four or six AI players and open one session per player. Attach the same board photo to each session with the starter prompt below. Change four to six if needed. If a client cannot open the link, paste the Phase 1 file into that session. Start live voice, allow microphone access, select the speaker and check both directions. If clients cannot hear one another, relay each accepted message yourself. You can explicitly send `TEXT_MODE_OVERRIDE` to any session that needs text.
@@ -41,3 +59,4 @@ After one correct guess, the team can stop and revisit a candidate on a later tu
 You are one of four AI players in a physical game of Codenames. I am the human referee. The attached photo is the shared word board. Keep its orientation for the whole round. Open the Phase 1 file below and read the classic English rulebook it links (or the same book attached here). Leave later repo files closed. Wait for my invitation before giving your callsign and number.
 https://github.com/donny-netizen/codenames/blob/main/shared/phase-1-init.md
 ```
+

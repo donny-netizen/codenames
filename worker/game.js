@@ -1,0 +1,194 @@
+export function check(ok, message, status = 400) {
+  if (!ok) throw Object.assign(new Error(message), { status });
+}
+export const demoWords =
+  "APPLE BRIDGE CANDLE DESERT EAGLE FOREST GLASS HARBOR IVORY JACKET KETTLE LANTERN MAPLE NEEDLE OCEAN PENCIL QUARTZ RIVER SADDLE TOWER UMBRELLA VELVET WAGON YARN ZEBRA".split(
+    " ",
+  );
+// Row-major fixture for the free scripted rehearsal.
+export const demoKey = "R B R R B N R B R B N R B N R B R B N R B N N N A"
+  .split(" ")
+  .map((c) => ({ R: "Red", B: "Blue", N: "Neutral", A: "Assassin" })[c]);
+export function validateBoard(words, key) {
+  check(
+    Array.isArray(words) &&
+      words.length === 25 &&
+      words.every(
+        (w) => typeof w === "string" && w.trim() && w.trim().length <= 40,
+      ),
+    "Enter 25 board words.",
+  );
+  check(
+    new Set(words.map((w) => w.trim().toUpperCase())).size === 25,
+    "Each tile must have a different word.",
+  );
+  check(Array.isArray(key) && key.length === 25, "Enter all 25 key colors.");
+  let counts = ["Red", "Blue", "Neutral", "Assassin"].map(
+    (c) => key.filter((x) => x === c).length,
+  );
+  check(
+    Math.min(counts[0], counts[1]) === 8 &&
+      Math.max(counts[0], counts[1]) === 9 &&
+      counts[2] === 7 &&
+      counts[3] === 1,
+    "Key needs 9 starting, 8 opposing, 7 neutral and 1 assassin.",
+  );
+}
+export function assign(seats) {
+  const sorted = [...seats].sort((a, b) =>
+    a.name.toLowerCase().localeCompare(b.name.toLowerCase(), "en"),
+  );
+  sorted.forEach((s, i) => {
+    s.rank = i + 1;
+    s.score = s.rank + s.pick;
+    s.team = s.score % 2 ? "Red" : "Blue";
+  });
+  const best = [...sorted].sort(
+    (a, b) =>
+      b.score - a.score || a.name.length - b.name.length || a.rank - b.rank,
+  );
+  for (const team of ["Red", "Blue"]) {
+    const members = best.filter((s) => s.team === team);
+    while (members.length > seats.length / 2) members.pop().team = other(team);
+  }
+  for (const team of ["Red", "Blue"])
+    best
+      .filter((s) => s.team === team)
+      .forEach((s, i) => (s.role = i ? "Operative" : "Spymaster"));
+}
+export const other = (t) => (t === "Red" ? "Blue" : "Red");
+const operatives = (g) =>
+  g.seats
+    .filter((s) => s.team === g.team && s.role === "Operative")
+    .sort((a, b) => a.rank - b.rank);
+export function log(g, kind, speaker, text) {
+  g.log.push({ kind, speaker, text });
+}
+export function begin(g) {
+  g.team = g.key.filter((c) => c === "Red").length === 9 ? "Red" : "Blue";
+  g.cursors = { Red: 0, Blue: 0 };
+  g.reveals = {};
+  g.token = 0;
+  g.status = "playing";
+  newTurn(g);
+}
+function newTurn(g) {
+  g.guesses = 0;
+  g.clue = null;
+  g.stage = "clue";
+  g.actor = g.seats.find((s) => s.team === g.team && s.role === "Spymaster").id;
+  g.token++;
+}
+function decision(g) {
+  const ops = operatives(g);
+  g.talk = 0;
+  g.stage = ops.length === 2 ? "discuss" : "final";
+  g.actor = ops[g.cursors[g.team]].id;
+  g.token++;
+}
+export function act(g, id, token, a) {
+  check(
+    g.status === "playing" &&
+      !g.paused &&
+      !g.seats.some((s) => s.id === g.actor && s.paused),
+    "Game or seat paused, or round complete.",
+    409,
+  );
+  check(
+    g.actor === id && g.token === token,
+    "That turn is no longer available.",
+    409,
+  );
+  check(a && typeof a === "object", "Action required.");
+  const seat = g.seats.find((s) => s.id === id);
+  if (g.stage === "clue") {
+    check(
+      typeof a.word === "string" &&
+        /^[A-Za-z]{1,40}$/.test(a.word) &&
+        !g.words.some(
+          (w, i) =>
+            g.reveals[i] === undefined &&
+            w.toUpperCase() === a.word.toUpperCase(),
+        ),
+      "Give one legal clue word.",
+    );
+    check(
+      a.count === "unlimited" ||
+        (Number.isInteger(a.count) && a.count >= 0 && a.count <= 9),
+      "Invalid clue count.",
+    );
+    g.clue = { word: a.word, count: a.count };
+    log(g, "clue", seat.name, a.word + " " + a.count);
+    decision(g);
+    return;
+  }
+  if (g.stage === "discuss") {
+    check(
+      typeof a.text === "string" && a.text.trim() && a.text.length <= 240,
+      "Use one short discussion line.",
+    );
+    log(g, "discussion", seat.name, a.text.trim());
+    const ops = operatives(g);
+    g.talk++;
+    g.token++;
+    if (g.talk === 1) g.actor = ops[(g.cursors[g.team] + 1) % ops.length].id;
+    else {
+      g.actor = ops[g.cursors[g.team]].id;
+      g.stage = "final";
+    }
+    return;
+  }
+  const pass = a.pass === true;
+  let color;
+  if (pass) check(g.guesses > 0, "Make one guess before passing.");
+  else {
+    check(
+      Number.isInteger(a.tile) &&
+        a.tile >= 0 &&
+        a.tile < 25 &&
+        g.reveals[a.tile] === undefined,
+      "Choose an unrevealed tile.",
+    );
+    color = g.key[a.tile];
+    g.reveals[a.tile] = color;
+    g.guesses++;
+  }
+  log(
+    g,
+    pass ? "pass" : "reveal",
+    seat.name,
+    pass ? "Pass" : g.words[a.tile] + " · " + color,
+  );
+  if (!pass && color !== g.team && color !== "Assassin") {
+    const lines = {
+      "Dry wit": "That tile had other plans.",
+      Cheerful: "Good try, team!",
+      "Matter-of-fact": "One for the notebook.",
+      Playful: "Well played, cardboard.",
+    };
+    log(g, "reaction", seat.name, lines[seat.style] || lines["Dry wit"]);
+  }
+  const ops = operatives(g);
+  g.cursors[g.team] = (g.cursors[g.team] + 1) % ops.length;
+  const winner =
+    color === "Assassin"
+      ? other(g.team)
+      : ["Red", "Blue"].find((t) =>
+          g.key.every((c, i) => c !== t || g.reveals[i] === t),
+        );
+  if (winner) {
+    g.status = "finished";
+    g.actor = null;
+    g.token++;
+    log(g, "result", "Referee", winner + " wins.");
+    return;
+  }
+  if (
+    pass ||
+    color !== g.team ||
+    (Number(g.clue.count) > 0 && g.guesses === g.clue.count + 1)
+  ) {
+    g.team = other(g.team);
+    newTurn(g);
+  } else decision(g);
+}

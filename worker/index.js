@@ -1,0 +1,51 @@
+import qrcode from "qrcode-generator";
+export { GameRoom } from "./room.js";
+const idPattern = /^[a-f0-9]{32}$/;
+export default {
+  async fetch(request, env) {
+    const u = new URL(request.url);
+    if (u.pathname === "/api/health")
+      return Response.json({ service: "codenames", version: 1 });
+    if (u.pathname === "/api/rooms" && request.method === "POST") {
+      const id = crypto.randomUUID().replaceAll("-", "");
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(id));
+      const r = await stub.fetch(new Request("https://room/create", request));
+      if (!r.ok) return r;
+      return Response.json(
+        { id, ...(await r.json()) },
+        { status: 201, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    const parts = u.pathname.split("/");
+    if (
+      parts[1] === "api" &&
+      parts[2] === "rooms" &&
+      idPattern.test(parts[3]) &&
+      parts[4] === "qr" &&
+      parts.length === 5
+    ) {
+      const qr = qrcode(0, "M");
+      qr.addData(u.origin + "/?room=" + parts[3]);
+      qr.make();
+      return new Response(qr.createSvgTag({ cellSize: 4, margin: 16 }), {
+        headers: {
+          "Content-Type": "image/svg+xml",
+          "Cache-Control": "private,no-store",
+        },
+      });
+    }
+    const isMcp = parts.length === 3 && parts[1] === "mcp";
+    if (
+      (isMcp ||
+        (parts.length === 5 && parts[1] === "api" && parts[2] === "rooms")) &&
+      idPattern.test(parts[isMcp ? 2 : 3])
+    ) {
+      const op = isMcp ? "mcp" : parts[4];
+      if (op === "create") return new Response(null, { status: 404 });
+      return env.ROOMS.get(env.ROOMS.idFromName(parts[isMcp ? 2 : 3])).fetch(
+        new Request("https://room/" + op, request),
+      );
+    }
+    return new Response("Unknown route", { status: 404 });
+  },
+};

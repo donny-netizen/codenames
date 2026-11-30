@@ -1,0 +1,190 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { GameRoom } from "../worker/room.js";
+import { demoKey, demoWords, assign } from "../worker/game.js";
+
+function room(env = {}) {
+  const db = new DatabaseSync(":memory:");
+  const ctx = {
+    getWebSockets: () => [],
+    storage: {
+      setAlarm: async () => {},
+      deleteAlarm: async () => {},
+      sql: {
+        exec(q, ...v) {
+          const rows = db.prepare(q).all(...v);
+          return { toArray: () => rows };
+        },
+      },
+    },
+  };
+  const service = new GameRoom(ctx, env);
+  async function req(path, body, token) {
+    const response = await service.fetch(
+      new Request("https://room/" + path, {
+        method: body ? "POST" : "GET",
+        headers: token ? { Authorization: "Bearer " + token } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+    );
+    return { status: response.status, ...(await response.json()) };
+  }
+  return { service, req };
+}
+test("four and six seats, every legal number permutation", () => {
+  for (const n of [4, 6]) {
+    function visit(p) {
+      if (p.length < n) {
+        for (let k = 1; k <= n; k++) if (!p.includes(k)) visit([...p, k]);
+        return;
+      }
+      const seats = p.map((pick, i) => ({
+        pick,
+        name: "Seat" + String.fromCharCode(65 + i),
+      }));
+      assign(seats);
+      for (const team of ["Red", "Blue"]) {
+        const same = seats.filter((s) => s.team === team);
+        assert.equal(same.length, n / 2);
+        assert.equal(same.filter((s) => s.role === "Spymaster").length, 1);
+      }
+    }
+    visit([]);
+  }
+});
+test("practice wakes without witnesses and finishes without model calls", async () => {
+  const { req, service } = room();
+  const { host } = await req("create", { size: 6, mode: "practice" });
+  await req("fill", {}, host);
+  for (let i = 0; i < 6; i++) await service.alarm();
+  assert.equal((await req("state")).status, "ready");
+  await req("start", {}, host);
+  for (let i = 0; i < 250 && (await req("state")).status === "playing"; i++)
+    await service.alarm();
+  const final = await req("state");
+  assert.equal(final.status, "finished");
+  assert.equal(final.calls, 0);
+});
+test("remote seat returns for a later turn, role privacy, pause and replay", async () => {
+  const { req } = room();
+  const { host } = await req("create", {
+    size: 4,
+    mode: "live",
+    words: demoWords,
+  });
+  const seats = [];
+  for (let i = 0; i < 4; i++) {
+    const s = await req("join", { label: "device" + i, kind: "external" });
+    seats.push(s);
+    await req("approve", { id: s.id }, host);
+  }
+  assert.equal(
+    (await req("join", { label: "late", kind: "external" })).status,
+    409,
+  );
+  const state = () => req("state");
+  const actor = async () => seats.find((s) => s.id === current.actor);
+  let current = await state();
+  for (let i = 0; i < 4; i++) {
+    let s = await actor();
+    assert.equal(
+      (
+        await req(
+          "action",
+          {
+            token: current.token,
+            action: { name: ["A", "B", "C", "D"][i], pick: i + 1 },
+          },
+          s.agent,
+        )
+      ).ok,
+      true,
+    );
+    current = await state();
+  }
+  const image = "data:image/png;base64,aGVsbG8=";
+  await req("start", { key: demoKey, keyPhoto: image }, host);
+  assert.equal((await req("key")).status, 403);
+  current = await state();
+  for (const s of seats) {
+    let r = current.seats.find((x) => x.id === s.id).role;
+    assert.equal((await req("key", null, s.witness)).status, 403);
+    const p = await req("packet", null, s.agent);
+    assert.equal(!!p.privateKey, r === "Spymaster");
+    const m = await req(
+      "mcp",
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "read_photo", arguments: { which: "key" } },
+      },
+      s.agent,
+    );
+    assert.equal(
+      m.result.content[0].type,
+      r === "Spymaster" ? "image" : "text",
+    );
+  }
+  const original = await actor();
+  const old = current.token;
+  await req("pause", { value: true }, original.witness);
+  assert.equal(
+    (
+      await req(
+        "action",
+        { token: old, action: { word: "Botany", count: 1 } },
+        original.agent,
+      )
+    ).status,
+    409,
+  );
+  await req("pause", { value: false }, original.witness);
+  async function play(a) {
+    current = await state();
+    let s = await actor();
+    let b = { token: current.token, action: a };
+    assert.equal((await req("action", b, s.agent)).ok, true);
+    assert.equal((await req("action", b, s.agent)).status, 409);
+  }
+  await play({ word: "Botany", count: 1 });
+  await play({ tile: demoKey.indexOf("Neutral") });
+  await play({ word: "Curious", count: 1 });
+  await play({ tile: demoKey.lastIndexOf("Neutral") });
+  current = await state();
+  assert.equal(current.actor, original.id);
+  await play({ word: "Forestland", count: 2 });
+  assert.equal(current.stage, "clue");
+  await req("end", {}, host);
+  assert.equal((await req("packet", null, original.agent)).status, 404);
+});
+test("configured cloud model consumes only active calls and pauses on provider errors", async () => {
+  const env = {
+    AI: { run: async () => ({ response: '{"name":"Atlas","pick":1}' }) },
+    ROOM_HOST_CODE: "test",
+  };
+  const { req, service } = room(env);
+  assert.equal(
+    (await req("create", { mode: "live", words: demoWords, size: 4 })).status,
+    403,
+  );
+  const { host } = await req("create", {
+    mode: "live",
+    words: demoWords,
+    size: 4,
+    code: "test",
+  });
+  const model = (await req("state")).models[0];
+  for (let i = 0; i < 4; i++) {
+    const s = await req("join", { label: "m" + i, kind: "hosted", model });
+    await req("approve", { id: s.id }, host);
+  }
+  await service.alarm();
+  await service.alarm();
+  let g = await req("state");
+  assert.equal(g.calls, 2);
+  assert.equal(g.seats.find((s) => s.id === g.actor).paused, true);
+  await service.alarm();
+  assert.equal((await req("state")).calls, 2);
+});
