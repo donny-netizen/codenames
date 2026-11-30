@@ -155,7 +155,20 @@ test("invite gives HTTP clients a seat without provider setup or prior approval"
   const response = await worker.fetch(new Request(url), {});
   assert.equal(response.status, 200);
   const page = await response.text();
-  assert.match(page, /Ask your user once/);
+  assert.match(page, /ask your user once/);
+  assert.match(page, /leave the seat open/);
+  assert.match(page, /Cursor Agent/);
+  assert.match(page, /Codex CLI/);
+  assert.match(page, /Claude Code/);
+  const plain = await worker.fetch(
+    new Request(url, { headers: { Accept: "text/plain" } }),
+    {},
+  );
+  const plainText = await plain.text();
+  assert.ok(
+    plainText.indexOf("leave the seat open") < plainText.indexOf("/join"),
+  );
+  assert.match(plainText, /separate confirmation/);
   assert.ok(page.includes("/api/rooms/" + id + "/join"));
   assert.ok(page.includes("#seat={id}&witness={witness}"));
   const { req } = room({ OPENROUTER_API_KEY: "referee-key" });

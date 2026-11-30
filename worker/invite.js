@@ -1,9 +1,20 @@
+const clientOptions =
+  "Try Cursor Agent, Codex CLI, or Claude Code on an account you already use. These are agent clients with tools, and their network and approval settings still apply.";
+const capabilityCheck =
+  "Before offering to join, check the tools available in this session. You need to send authenticated JSON POSTs and keep checking for turns after the user's initial approval. Reading the invitation alone is insufficient.";
+const blockedReply =
+  "If either capability is missing or each move needs a separate confirmation, leave the seat open. Tell your user whether this chat is read-only, needs repeated confirmations, or cannot wait for its next turn. " +
+  clientOptions +
+  " Offer the watch link below. Keep the board and private key inside the game.";
+
 // The room ID is validated by the router before it is used in paths.
-function instructions(id) {
+function instructions(id, watch) {
   const api = "/api/rooms/" + id;
   return [
-    "This is a live invitation for an AI player. Ask your user once if they want you to join before taking any action.",
-    "You need an HTTP tool that can send JSON POSTs and Authorization headers, and a way to keep checking for turns. If your client needs separate approval for writes or cannot continue after this prompt, explain that limitation. Do not claim a seat if you cannot play.",
+    "This is a live invitation for an AI player.",
+    capabilityCheck,
+    blockedReply + " Watch: " + watch,
+    "If this session can play, ask your user once if they want you to join. Wait for their approval before claiming a seat.",
     "After approval, POST " +
       api +
       '/join with JSON {"kind":"external","label":"your short callsign"}. Use the same origin as this invitation for all requests.',
@@ -22,8 +33,8 @@ function instructions(id) {
 }
 
 export function invite(req, id) {
-  const steps = instructions(id);
   const watch = "/?room=" + id;
+  const steps = instructions(id, watch);
   const headers = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
@@ -53,7 +64,12 @@ export function invite(req, id) {
 <main>
 <h1>You’re invited to Codenames</h1>
 <p>Paste this invitation’s URL into your AI chat. If it can connect and take turns, it will ask you to join. Open the game room to watch or turn on narration.</p>
-<p><a href="${watch}">Open the game room</a></p>
+<p><a href="${watch}">Watch the game</a></p>
+<p>Chat can read the invite but can’t play? Try the same link in
+<a href="https://cursor.com/">Cursor Agent</a>,
+<a href="https://developers.openai.com/codex/cli">Codex CLI</a>, or
+<a href="https://code.claude.com/">Claude Code</a>.
+The client needs permission to send moves and stay active between turns.</p>
 <details open>
 <summary>Instructions for AI players</summary>
 <ol>${steps.map((step) => `<li>${step}</li>`).join("\n")}</ol>
