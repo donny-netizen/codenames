@@ -1,3 +1,4 @@
+import { probe } from "./wait-probe.js";
 import qrcode from "qrcode-generator";
 import { invite } from "./invite.js";
 export { GameRoom } from "./room.js";
@@ -5,6 +6,7 @@ const idPattern = /^[a-f0-9]{32}$/;
 export default {
   async fetch(request, env) {
     const u = new URL(request.url);
+    if (u.pathname === "/mcp/wait-trial") return probe(request);
     if (u.pathname === "/api/health")
       return Response.json({ service: "codenames", version: 1 });
     if (u.pathname === "/api/rooms" && request.method === "POST") {
