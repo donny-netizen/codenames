@@ -37,9 +37,10 @@
             </div>
             <div id="setup">
               <label
-                >Referee code (if configured)<input
+                >Referee code<input
                   type="password"
                   name="code"
+                  required
                   autocomplete="off"
               /></label>
             </div>
@@ -78,10 +79,6 @@
         <p><button id="copyMcp" class="light" type="button">Copy MCP server URL</button> · <a href="https://czechgames.com/files/rules/codenames-rules-en.pdf#page=6">Official clue rules</a></p>
         <p id="status" aria-live="polite"></p>
         <div id="board" class="board"></div>
-        <details id="photo" hidden>
-          <summary>Board photo</summary>
-          <img id="boardImage" alt="Physical word board" />
-        </details>
         <div class="columns">
           <section>
             <h2>Players</h2>

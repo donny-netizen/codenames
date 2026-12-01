@@ -334,3 +334,13 @@ test("room creation limiter and required host code reject before creating a game
   const env = { ROOM_CREATION_LIMIT: { limit: async () => ({success: false}) } };
   assert.equal((await worker.fetch(request, env)).status, 429);
 });
+
+test("practice and live creation require the referee code when configured", async () => {
+  for (const mode of ["practice", "live"]) {
+    const { req } = room({ REQUIRE_HOST_CODE: "true", ROOM_HOST_CODE: "test-only" });
+    assert.equal((await req("create", { mode, size: 6 })).status, 403);
+    assert.equal((await req("create", { mode, size: 6, code: "wrong" })).status, 403);
+    assert.equal((await req("create", { mode, size: 6, code: "test-only" })).status, 201);
+    assert.equal((await req("board")).status, 404);
+  }
+});

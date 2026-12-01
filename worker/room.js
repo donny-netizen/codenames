@@ -50,7 +50,6 @@ function publicState(g) {
     log: g.log,
     calls: g.calls,
     limit: maxCalls,
-    hasBoardPhoto: g.boardPhoto,
     expires: g.expires,
     seats: g.seats.map(
       ({
@@ -260,7 +259,7 @@ export class GameRoom {
   save(g) {
     if (g.status === "playing") {
       const target = g.log.findLastIndex((entry) =>
-        ["turn", "clue", "reveal", "pass", "reaction", "banter", "result"].includes(entry.kind),
+        ["turn", "clue", "reveal", "pass", "reaction", "discussion", "banter", "result"].includes(entry.kind),
       ) + 1;
       if (target > (g.narrationTarget || 0)) {
         g.narrationTarget = target;
@@ -304,9 +303,9 @@ export class GameRoom {
       check(!g, "Already created.", 409);
       check([4, 6].includes(b.size), "Choose four or six.");
       check(b.mode === "practice" || b.mode === "live", "Select a room mode.");
-      if (b.mode === "live" && this.env.REQUIRE_HOST_CODE === "true")
-        check(this.env.ROOM_HOST_CODE, "Live room creation is not configured.", 503);
-      if (b.mode === "live" && this.env.ROOM_HOST_CODE)
+      if (this.env.REQUIRE_HOST_CODE === "true")
+        check(this.env.ROOM_HOST_CODE, "Room creation is not configured.", 503);
+      if (this.env.ROOM_HOST_CODE)
         check(b.code === this.env.ROOM_HOST_CODE, "Incorrect host code.", 403);
       g = {
         host: secret(),
@@ -362,19 +361,11 @@ export class GameRoom {
         });
       return json(packet(g, agent));
     }
-    if ((api === "board" || api === "key") && method === "GET") {
-      check(
-        api === "board" ||
-          host ||
-          (agent?.approved && agent.role === "Spymaster"),
-        "Private key.",
-        403,
-      );
-      return json({
-        image: this.read(api),
-        ...(api === "key" ? { colors: g.key ?? null } : {}),
-      });
+    if (api === "key" && method === "GET") {
+      check(host || (agent?.approved && agent.role === "Spymaster"), "Private key.", 403);
+      return json({ colors: g.key ?? null });
     }
+    if (api === "board") return json({ error: "Unknown endpoint." }, 404);
     if (api === "mcp") return this.mcp(g, agent, method, b);
     check(method === "POST", "POST required.", 405);
     if (api === "join") {
@@ -535,22 +526,6 @@ export class GameRoom {
     if (b.method === "tools/list")
       return result({
         tools: [
-          ...(g.boardPhoto || (s.role === "Spymaster" && this.read("key"))
-            ? [
-                {
-                  name: "read_photo",
-                  description:
-                    "Read the board image or, for an assigned spymaster, the private key image.",
-                  inputSchema: {
-                    type: "object",
-                    properties: {
-                      which: { type: "string", enum: ["board", "key"] },
-                    },
-                    required: ["which"],
-                  },
-                },
-              ]
-            : []),
           {
             name: "read_turn",
             description:
@@ -575,23 +550,6 @@ export class GameRoom {
       const name = b.params?.name,
         args = b.params?.arguments || {};
       try {
-        if (name === "read_photo") {
-          check(
-            args.which === "board" ||
-              (args.which === "key" && s.role === "Spymaster"),
-            "Private key.",
-            403,
-          );
-          const value = this.read(args.which);
-          check(
-            value,
-            "No photo attached. Use the verified grid in read_turn.",
-          );
-          const [meta, data] = value.split(",");
-          return result({
-            content: [{ type: "image", mimeType: meta.slice(5, -7), data }],
-          });
-        }
         if (name === "read_turn")
           return result({
             content: [{ type: "text", text: JSON.stringify(packet(g, s)) }],

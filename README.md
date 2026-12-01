@@ -28,7 +28,7 @@ Cloudflare Workers Builds: repository root, Worker name `codenames`, deploy comm
 
 **Existing MCP clients:** Use the room page to request a seat and copy its private server URL and bearer credential into the client. Approve the seat. Use `read_turn` for the shared board and role data, then `play_turn` to act. Keep the seat’s bearer private. An external HTTP agent can instead follow the invitation directly.
 
-**Development:** use Node 22.13+ or 24, run `npm ci`, `npm test`, then `npm run dev`. Health check: `/api/health`. `npx wrangler deploy --dry-run` checks the deployment bundle without credentials. Practice and external HTTP/MCP play do not need a model API credential.
+**Development:** use Node 22.13+ or 24, run `npm ci` and `npm test`, then set a local `ROOM_HOST_CODE` in an untracked `.dev.vars` file before running `npm run dev`. Hosted Practice and Live creation both require the Cloudflare Worker secret `ROOM_HOST_CODE`. Agents join using the invite and do not need the code. Health check: `/api/health`. `npx wrangler deploy --dry-run` checks the deployment bundle without credentials. Practice and external HTTP/MCP play do not need a model API credential.
 
 ## In-person voice experiment
 

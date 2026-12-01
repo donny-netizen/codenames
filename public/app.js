@@ -52,8 +52,6 @@ function onForm(id, fn) {
     }
   };
 }
-$("create").elements.mode.onchange = (e) =>
-  ($("setup").hidden = e.target.value !== "live");
 onForm("create", async (f) => {
   const room = await api("create", {
     size: Number(f.get("size")),
@@ -114,7 +112,6 @@ function render(g) {
       playing: actor ? "Waiting for " + seatName(actor) + " · " + ({identify:"introduction",clue:"clue",discuss:"discussion",final:"guess or pass"}[g.stage] || g.stage) : "Waiting",
       finished: g.log.at(-1)?.text,
     }[g.status] || "");
-  $("photo").hidden = !g.hasBoardPhoto;
   $("seats").replaceChildren(
     ...g.seats.map((s) => {
       let e = document.createElement("div");
@@ -353,15 +350,6 @@ $("connection").onclick = async () => {
     );
   }
 };
-$("photo").ontoggle = async () => {
-  if ($("photo").open && !$("boardImage").getAttribute("src")) {
-    try {
-      $("boardImage").src = (await api("board")).image;
-    } catch (e) {
-      message(e);
-    }
-  }
-};
 let playbackState;
 let shownEntries = -1;
 let currentSpeech;
@@ -424,7 +412,7 @@ function commentary(entry) {
     return word + " - " + color.toLowerCase() + " card!";
   }
   if (entry.kind === "pass") return "Pass.";
-  if (["turn", "clue", "reaction", "banter", "result"].includes(entry.kind)) return entry.text;
+  if (["turn", "clue", "reaction", "discussion", "banter", "result"].includes(entry.kind)) return entry.text;
   return "";
 }
 
