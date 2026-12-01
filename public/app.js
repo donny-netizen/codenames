@@ -157,6 +157,12 @@ function render(g) {
   const h = $("hostButtons");
   h.replaceChildren();
   if (host) {
+    button(h, g.narrationPacing ? "Disable narration pacing" : "Pace to referee audio", () => {
+      if (!g.narrationPacing && (!$("voice").checked || !speech)) {
+        throw Error("Enable narration before pacing the room.");
+      }
+      return cmd("narration", { enabled: !g.narrationPacing });
+    });
     if (["clue", "discuss", "final"].includes(g.stage) || g.status === "finished")
       button(h, previewKey ? "Hide decoded board" : "Preview decoded board", async () => {
         previewKey = previewKey ? null : (await api("key", null, d.host)).colors;
@@ -218,7 +224,11 @@ function renderPlayback(g) {
   status.hidden = !g.paused && !pending;
   const backlog = pending ? "Narration is " + pending + (pending === 1 ? " line" : " lines") + " behind live." : "";
   status.textContent = g.paused ? ["Room paused.", backlog].filter(Boolean).join(" ") : backlog;
-  $("catchUp").hidden = shownEntries >= g.log.length;
+  $("catchUp").hidden = shownEntries >= g.log.length || (g.host && g.narrationPacing);
+  if (g.narrationHold && g.host && !g.paused) {
+    status.hidden = false;
+    status.textContent = "Players are waiting for referee narration.";
+  }
   $("board").replaceChildren(
     ...g.words.map((w, i) => {
       let a = document.createElement("div");
@@ -341,6 +351,7 @@ $("photo").ontoggle = async () => {
 let playbackState;
 let shownEntries = -1;
 let currentSpeech;
+let acknowledging;
 const speech = window.speechSynthesis;
 const picker = $("voicePicker");
 function recommendedVoices(voices) {
@@ -416,6 +427,13 @@ function speakNext() {
     }
   }
   renderPlayback(g);
+  if (g.host && g.narrationHold && shownEntries >= g.narrationTarget && acknowledging !== g.narrationTarget) {
+    acknowledging = g.narrationTarget;
+    cmd("narrated", { target: g.narrationTarget }).then(refresh).catch((error) => {
+      acknowledging = null;
+      message(error);
+    });
+  }
 }
 
 function catchUp() {
@@ -462,6 +480,8 @@ $("voice").onchange = () => {
   localStorage.setItem("cn-narration", $("voice").checked ? "on" : "off");
   if (!$("voice").checked) {
     catchUp();
+    if (playbackState?.host && playbackState.narrationPacing)
+      cmd("narration", { enabled: false }).then(refresh).catch(message);
     $("voiceStatus").hidden = true;
   }
 };

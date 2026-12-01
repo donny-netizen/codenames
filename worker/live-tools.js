@@ -102,6 +102,7 @@ export async function liveCall(env, origin, name, args) {
       return {
         status: p.state.status,
         approved: p.approved,
+        narrationHold: p.state.narrationHold,
         waitingFor: actor ? { callsign: actor.name || actor.label, team: actor.team, action: p.state.stage } : null,
         role: p.role,
         roleInstruction: p.roleInstruction,

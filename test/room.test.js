@@ -258,7 +258,8 @@ test("clues reject common forms of visible words", () => {
 
 test("automatic live rooms start after the final introduction", async () => {
   const { req } = room();
-  await req("create", { mode: "live", size: 4, autoApprove: null, autoStart: null });
+  const { host } = await req("create", { mode: "live", size: 4, autoApprove: null, autoStart: null });
+  await req("narration", { enabled: true }, host);
   const seats = [];
   for (const label of ["A", "B", "C", "D"]) {
     seats.push(await req("join", { kind: "external", label }));
@@ -272,7 +273,16 @@ test("automatic live rooms start after the final introduction", async () => {
       action: { name: ["Finch", "Robin", "Heron", "Lark"][index], pick: index + 1 },
     }, seat.agent)).ok, true);
   }
-  assert.equal((await req("state")).stage, "clue");
+  const state = await req("state");
+  assert.equal(state.stage, "clue");
+  assert.equal(state.narrationHold, true);
+  const current = seats.find((seat) => seat.id === state.actor);
+  assert.equal((await req("packet", null, current.agent)).active, false);
+  assert.equal((await req("narrated", { target: state.narrationTarget }, current.witness)).status, 403);
+  await req("narrated", { target: state.narrationTarget - 1 }, host);
+  assert.equal((await req("state")).narrationHold, true);
+  await req("narrated", { target: state.narrationTarget }, host);
+  assert.equal((await req("packet", null, current.agent)).active, true);
   assert.equal((await req("join", { kind: "external", label: "Extra" })).status, 409);
   assert.equal(sharesClueForm("broke", "BROKEN"), true);
   assert.equal(sharesClueForm("breaking", "BREAK"), true);
