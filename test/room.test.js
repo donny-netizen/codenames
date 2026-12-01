@@ -5,7 +5,7 @@ import { GameRoom } from "../worker/room.js";
 import worker from "../worker/index.js";
 import { assign, validateBoard, sharesClueForm } from "../worker/game.js";
 
-function room(env = {}) {
+function room(env = {}, refereePlaysAudio = true) {
   const db = new DatabaseSync(":memory:");
   const ctx = {
     getWebSockets: () => [],
@@ -29,7 +29,12 @@ function room(env = {}) {
         body: body ? JSON.stringify(path === "create" ? { autoApprove: false, autoStart: false, ...body } : body) : undefined,
       }),
     );
-    return { status: response.status, ...(await response.json()) };
+    const result = { status: response.status, ...(await response.json()) };
+    if (refereePlaysAudio && body && response.ok && path !== "narrated") {
+      const game = service.read("game");
+      if (game?.narrationDeadline) await req("narrated", { target: game.narrationTarget }, game.host);
+    }
+    return result;
   }
   return { service, req };
 }
@@ -61,8 +66,14 @@ test("practice wakes without witnesses and finishes without model calls", async 
   for (let i = 0; i < 6; i++) await service.alarm();
   assert.equal((await req("state")).status, "ready");
   await req("start", {}, host);
-  for (let i = 0; i < 250 && (await req("state")).status === "playing"; i++)
+  for (let i = 0; i < 250 && (await req("state")).status === "playing"; i++) {
+    const game = service.read("game");
+    if (game.narrationDeadline) {
+      game.narrationDeadline = Date.now() - 1;
+      service.write("game", game);
+    }
     await service.alarm();
+  }
   const final = await req("state");
   assert.equal(final.status, "finished");
   assert.equal(final.calls, 0);
@@ -257,9 +268,8 @@ test("clues reject common forms of visible words", () => {
 });
 
 test("automatic live rooms start after the final introduction", async () => {
-  const { req } = room();
+  const { req } = room({}, false);
   const { host } = await req("create", { mode: "live", size: 4, autoApprove: null, autoStart: null });
-  await req("narration", { enabled: true }, host);
   const seats = [];
   for (const label of ["A", "B", "C", "D"]) {
     seats.push(await req("join", { kind: "external", label }));
@@ -286,11 +296,11 @@ test("automatic live rooms start after the final introduction", async () => {
   assert.equal((await req("join", { kind: "external", label: "Extra" })).status, 409);
   assert.equal(sharesClueForm("broke", "BROKEN"), true);
   assert.equal(sharesClueForm("breaking", "BREAK"), true);
-  await req("narration", { enabled: false }, host);
   const spy = await req("packet", null, current.agent);
   const tile = spy.privateKey.indexOf("Assassin");
   await req("action", { token: spy.state.token, action: { word: "Botany", count: 1, banter: "Do not publish this." } }, current.agent);
   const guessing = await req("state");
+  await req("narrated", { target: guessing.narrationTarget }, host);
   const operative = seats.find((seat) => seat.id === guessing.actor);
   await req("action", { token: guessing.token, action: { tile, banter: "This is definitely fine." } }, operative.agent);
   const final = await req("state");

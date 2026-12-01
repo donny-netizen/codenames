@@ -157,12 +157,6 @@ function render(g) {
   const h = $("hostButtons");
   h.replaceChildren();
   if (host) {
-    button(h, g.narrationPacing ? "Disable narration pacing" : "Pace to referee audio", () => {
-      if (!g.narrationPacing && (!$("voice").checked || !speech)) {
-        throw Error("Enable narration before pacing the room.");
-      }
-      return cmd("narration", { enabled: !g.narrationPacing });
-    });
     if (["clue", "discuss", "final"].includes(g.stage) || g.status === "finished")
       button(h, previewKey ? "Hide decoded board" : "Preview decoded board", async () => {
         previewKey = previewKey ? null : (await api("key", null, d.host)).colors;
@@ -229,7 +223,7 @@ function renderPlayback(g) {
   status.hidden = !g.paused && !pending;
   const backlog = pending ? "Narration is " + pending + (pending === 1 ? " line" : " lines") + " behind live." : "";
   status.textContent = g.paused ? ["Room paused.", backlog].filter(Boolean).join(" ") : backlog;
-  $("catchUp").hidden = shownEntries >= g.log.length || (g.host && g.narrationPacing);
+  $("catchUp").hidden = shownEntries >= g.log.length || g.host;
   if (g.narrationHold && g.host && !g.paused) {
     status.hidden = false;
     status.textContent = "Players are waiting for referee narration.";
@@ -276,10 +270,11 @@ function updatePlayback(g) {
   playbackState = g;
   if (g.paused && !wasPaused && currentSpeech) speech?.pause();
   if (!g.paused && wasPaused && speech?.paused) speech.resume();
-  if (shownEntries < 0 || !speech || !$("voice").checked) {
+  if (shownEntries < 0 || !speech || !$("voice").checked || !$("voiceStatus").hidden) {
     shownEntries = g.log.length;
   }
   renderPlayback(g);
+  if (!speech || !$("voice").checked || !$("voiceStatus").hidden) acknowledgeNarration(g);
   speakNext();
 }
 async function refresh() {
@@ -432,13 +427,17 @@ function speakNext() {
     }
   }
   renderPlayback(g);
-  if (g.host && g.narrationHold && shownEntries >= g.narrationTarget && acknowledging !== g.narrationTarget) {
-    acknowledging = g.narrationTarget;
-    cmd("narrated", { target: g.narrationTarget }).then(refresh).catch((error) => {
-      acknowledging = null;
-      message(error);
-    });
-  }
+  acknowledgeNarration(g);
+}
+
+function acknowledgeNarration(g) {
+  if (!g?.host || !g.narrationHold || shownEntries < g.narrationTarget ||
+      acknowledging === g.narrationTarget) return;
+  acknowledging = g.narrationTarget;
+  cmd("narrated", { target: g.narrationTarget }).then(refresh).catch((error) => {
+    acknowledging = null;
+    message(error);
+  });
 }
 
 function catchUp() {
@@ -471,6 +470,7 @@ function speak(text) {
       $("voiceStatus").textContent = "Click anywhere on the room page to enable narration.";
       shownEntries = playbackState?.log.length ?? shownEntries;
       if (playbackState) renderPlayback(playbackState);
+      acknowledgeNarration(playbackState);
     } else speakNext();
   };
   speech.speak(utterance);
@@ -485,8 +485,7 @@ $("voice").onchange = () => {
   localStorage.setItem("cn-narration", $("voice").checked ? "on" : "off");
   if (!$("voice").checked) {
     catchUp();
-    if (playbackState?.host && playbackState.narrationPacing)
-      cmd("narration", { enabled: false }).then(refresh).catch(message);
+    acknowledgeNarration(playbackState);
     $("voiceStatus").hidden = true;
   }
 };
