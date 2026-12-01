@@ -133,7 +133,7 @@ select {
   padding: 9px;
   width: 100%;
   border: 1px solid #a8aa9e;
-  background: #fffdf6;
+  background: #212c36;
   color: inherit;
   border-radius: 3px;
 }
@@ -252,3 +252,9 @@ button, button.light { border-color: #59758a; }
 .tile.preview-tile.Blue { background: #a9cee9; color: #12293f; }
 .tile.preview-tile.Neutral { background: #f2f4f6; color: #17212b; }
 .tile.preview-tile.Assassin { background: #666b72; color: #fff; }
+
+input::placeholder,
+textarea::placeholder {
+  color: #adbcc9;
+  opacity: 1;
+}
