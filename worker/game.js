@@ -177,12 +177,15 @@ export function act(g, id, token, a) {
       (player) => player.team === speakerTeam && player.role === "Spymaster",
     );
     const lines = color === "Neutral"
-      ? ["That tile had other plans.", "The civilians would like to be left out of this.", "Well, that was a scenic detour."]
+      ? ["That tile had other plans.", "The civilians would like to be left out of this.", "Well, that was a scenic detour.", "A civilian. We’ve interrupted someone’s lunch.", "Let’s call that a field trip."]
       : color === "Assassin"
         ? ["Bold strategy. Very short strategy.", "The assassin appreciates the house call.", "Well, that escalated efficiently."]
-        : ["Thanks for doing our paperwork.", "We usually have to find our own agents.", "Much obliged. We’ll take it from here."];
-    const count = g.log.filter((entry) => entry.kind === "reaction").length;
-    log(g, "reaction", spymaster.name, lines[count % lines.length]);
+        : ["Thanks for doing our paperwork.", "We usually have to find our own agents.", "Much obliged. We’ll take it from here.", "Do you offer delivery for the rest?", "That one comes with our compliments."];
+    const recent = g.log.slice(-8);
+    const used = new Set(g.log.filter((entry) => entry.kind === "reaction").map((entry) => entry.text));
+    const line = lines.find((text) => !used.has(text));
+    if (line && (color === "Assassin" || !recent.some((entry) => entry.kind === "reaction")))
+      log(g, "reaction", spymaster.name, line);
   }
   const ops = operatives(g);
   g.cursors[g.team] = (g.cursors[g.team] + 1) % ops.length;

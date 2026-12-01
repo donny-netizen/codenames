@@ -66,8 +66,19 @@ function publicState(g) {
 }
 const roleInstructions = {
   Spymaster: "Use the private key to find a clue for your team's unrevealed tiles. Consider opposing tiles, bystanders and the assassin. Give only one English clue word and a count. Avoid visible words and their forms or compound parts. Keep the key and your intended tiles private.",
-  Operative: "Use the current clue, earlier clues and the public board. If asked to discuss, offer one brief suggestion. When asked to guess, select exactly one unrevealed tile by its zero-based index. Wait for the reveal before guessing again. You may pass after a correct guess.",
+  Operative: "Use the current clue, earlier clues and the public board. If asked to discuss, offer one brief suggestion. When asked to guess, select exactly one unrevealed tile by its zero-based index. Wait for the reveal before guessing again. You may pass after a correct guess, even on a one-card clue. On a later turn you may revisit an earlier clue within that turn’s normal allowance. An unused guess never adds to that allowance.",
 };
+
+function earlierTeamClues(g, team) {
+  const spymaster = g.seats.find((player) => player.role === "Spymaster" && player.team === team);
+  if (!spymaster) return [];
+  const clues = g.log.filter((entry) => entry.kind === "clue" && entry.speaker === spymaster.name);
+  if (g.clue && team === g.team) clues.pop();
+  return clues.reverse().map((entry) => {
+    const [word, count] = entry.text.split(" ");
+    return {word, count: count === "unlimited" ? count : Number(count)};
+  });
+}
 
 function packet(g, s) {
   const state = publicState(g);
@@ -90,6 +101,7 @@ function packet(g, s) {
     roleInstruction: roleInstructions[s.role] || null,
     state,
     history: g.log.slice(-45),
+    earlierTeamClues: earlierTeamClues(g, s.team),
     clues: g.log.filter((x) => x.kind === "clue"),
     instruction,
     ...(s.role === "Spymaster" && g.key ? { privateKey: g.key } : {}),
@@ -177,7 +189,10 @@ function demoAction(g, s) {
     const count = g.log.filter((entry) => entry.kind === "discussion").length;
     return { text: lines[count % lines.length] };
   }
-  return practiceGuess(g);
+  return practiceGuess({
+    words: g.words, reveals: g.reveals, clue: g.clue, guesses: g.guesses,
+    earlierClues: earlierTeamClues(g, s.team), token: g.token,
+  });
 }
 export class GameRoom {
   constructor(ctx, env) {

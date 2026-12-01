@@ -46,13 +46,21 @@ export function practiceClue(game) {
   return { word, count: 1 };
 }
 
-export function practiceGuess(game) {
-  const words = associations.find(([clue]) => clue === game.clue.word.toLowerCase())?.[1];
-  const matching = words ? candidates(game, (word) => words.has(word)) : [];
-  if (matching.length && game.guesses < game.clue.count) {
-    return { tile: matching[game.token % matching.length] };
+export function practiceGuess({words, reveals, clue, guesses, earlierClues, token}) {
+  const board = {words, reveals};
+  const matching = (word) => {
+    const group = associations.find(([label]) => label === word.toLowerCase())?.[1];
+    return group ? candidates(board, (tile) => group.has(tile)) : [];
+  };
+  const current = matching(clue.word);
+  if (current.length && (!clue.count || guesses < clue.count)) {
+    return { tile: current[token % current.length] };
   }
-  if (game.guesses) return { pass: true };
-  const available = candidates(game, () => true);
-  return { tile: available[game.token % available.length] };
+  for (const earlier of earlierClues) {
+    const remaining = matching(earlier.word);
+    if (remaining.length) return { tile: remaining[token % remaining.length] };
+  }
+  if (guesses) return { pass: true };
+  const available = candidates(board, () => true);
+  return { tile: available[token % available.length] };
 }
