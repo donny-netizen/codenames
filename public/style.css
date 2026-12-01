@@ -232,3 +232,23 @@ img {
     min-height: 48px;
   }
 }
+
+:root {
+  color-scheme: dark;
+  color: #e6edf2;
+  background: #13191f;
+}
+header, .seat, li { border-color: #394653; }
+header span, #kind { color: #efae95; }
+a, .box-art a, button.light { color: #a9d9f2; }
+button, button.light { border-color: #59758a; }
+#message { color: #ffc2ae; }
+.tile { background: #e8dfc9; color: #17212b; }
+.tile.Red { background: #943834; color: #fff; }
+.tile.Blue { background: #285a82; color: #fff; }
+.tile.Neutral { background: #d8dde2; color: #17212b; }
+.tile.Assassin { background: #242626; color: #fff; outline: 1px solid #62676d; }
+.tile.preview-tile.Red { background: #efb4b2; color: #321915; }
+.tile.preview-tile.Blue { background: #a9cee9; color: #12293f; }
+.tile.preview-tile.Neutral { background: #f2f4f6; color: #17212b; }
+.tile.preview-tile.Assassin { background: #666b72; color: #fff; }

@@ -164,14 +164,18 @@ export function act(g, id, token, a) {
     seat.name,
     pass ? "Pass" : g.words[a.tile] + " · " + color,
   );
-  if (!pass && color !== g.team && color !== "Assassin") {
-    const lines = {
-      "Dry wit": "That tile had other plans.",
-      Cheerful: "Good try, team!",
-      "Matter-of-fact": "One for the notebook.",
-      Playful: "Well played, cardboard.",
-    };
-    log(g, "reaction", seat.name, lines[seat.style] || lines["Dry wit"]);
+  if (!pass && color !== g.team) {
+    const speakerTeam = color === "Neutral" ? g.team : other(g.team);
+    const spymaster = g.seats.find(
+      (player) => player.team === speakerTeam && player.role === "Spymaster",
+    );
+    const lines = color === "Neutral"
+      ? ["That tile had other plans.", "The civilians would like to be left out of this.", "Well, that was a scenic detour."]
+      : color === "Assassin"
+        ? ["Bold strategy. Very short strategy.", "The assassin appreciates the house call.", "Well, that escalated efficiently."]
+        : ["Thanks for doing our paperwork.", "We usually have to find our own agents.", "Much obliged. We’ll take it from here."];
+    const count = g.log.filter((entry) => entry.kind === "reaction").length;
+    log(g, "reaction", spymaster.name, lines[count % lines.length]);
   }
   const ops = operatives(g);
   g.cursors[g.team] = (g.cursors[g.team] + 1) % ops.length;

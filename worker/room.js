@@ -165,8 +165,17 @@ function demoAction(g, s) {
     return { name: names[i], pick: i + 1 };
   }
   if (g.stage === "clue") return { word: "Nature", count: 1 };
-  if (g.stage === "discuss")
-    return { text: "I have a hunch. Let’s see how this goes." };
+  if (g.stage === "discuss") {
+    const lines = [
+      "Let’s start with the most direct association.",
+      "I’d take the safer guess first.",
+      "There’s a second possibility, but I’d hold it for later.",
+      "I’d keep it simple and use the everyday meaning.",
+      "I can see two readings of that clue.",
+    ];
+    const count = g.log.filter((entry) => entry.kind === "discussion").length;
+    return { text: lines[count % lines.length] };
+  }
   return { tile: g.words.findIndex((_, i) => g.reveals[i] === undefined) };
 }
 export class GameRoom {
@@ -263,8 +272,8 @@ export class GameRoom {
         host: secret(),
         size: b.size,
         mode: b.mode,
-        autoApprove: b.mode === "live" && b.autoApprove === true,
-        autoStart: b.mode === "live" && b.autoStart === true,
+        autoApprove: b.mode === "live" && b.autoApprove !== false,
+        autoStart: b.autoStart !== false,
         status: "lobby",
         seats: [],
         words: dealWords(),

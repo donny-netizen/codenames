@@ -13,6 +13,7 @@ const remember = (v, room = id) =>
       ...v,
     }),
   );
+let previewKey = null;
 let again = false,
   last = -1,
   state,
@@ -59,8 +60,6 @@ onForm("create", async (f) => {
     size: Number(f.get("size")),
     mode: f.get("mode"),
     code: f.get("code"),
-    autoApprove: f.has("autoApprove"),
-    autoStart: f.has("autoStart"),
   });
   remember({ host: room.host }, room.id);
   location.search = "?room=" + room.id;
@@ -119,11 +118,14 @@ function render(g) {
   $("board").replaceChildren(
     ...g.words.map((w, i) => {
       let a = document.createElement("div");
-      a.className = "tile " + (g.reveals[i] || "");
+      const revealed = g.reveals[i];
+      const preview = host && previewKey?.[i];
+      a.className = "tile " + (revealed || preview || "") +
+        (!revealed && preview ? " preview-tile" : "");
       txt(a, w);
-      if (g.reveals[i]) {
+      if (revealed || preview) {
         let small = document.createElement("small");
-        small.textContent = g.reveals[i];
+        small.textContent = revealed || preview;
         a.append(small);
       }
       return a;
@@ -172,6 +174,11 @@ function render(g) {
   const h = $("hostButtons");
   h.replaceChildren();
   if (host) {
+    if (["clue", "discuss", "final"].includes(g.stage) || g.status === "finished")
+      button(h, previewKey ? "Hide decoded board" : "Preview decoded board", async () => {
+        previewKey = previewKey ? null : (await api("key", null, d.host)).colors;
+        render(state || g);
+      });
     if (g.status === "lobby" && g.mode === "practice")
       button(h, "Seat practice players", () => cmd("fill", {}));
     if (g.status === "ready")
@@ -204,11 +211,11 @@ function render(g) {
     }),
   );
   if (g.log.length !== last) list.scrollTop = 0;
-  if (last >= 0 && $("voice").checked && window.speechSynthesis)
-    for (const e of g.log.slice(last))
-      speechSynthesis.speak(
-        new SpeechSynthesisUtterance(e.speaker + ". " + e.text),
-      );
+  if (last >= 0 && $("voice").checked && window.speechSynthesis) {
+    narrationQueue.push(...g.log.slice(last));
+    narrationQueue = narrationQueue.slice(-3);
+    speakNext();
+  }
   last = g.log.length;
 }
 async function refresh() {
@@ -282,8 +289,59 @@ $("photo").ontoggle = async () => {
     }
   }
 };
+let narrationQueue = [];
+let currentSpeech;
+const speech = window.speechSynthesis;
+const picker = $("voicePicker");
+function updateVoices() {
+  const selected = localStorage.getItem("cn-voice-choice") || "";
+  picker.replaceChildren(new Option("System default", ""));
+  for (const voice of speech.getVoices())
+    picker.add(new Option(voice.name + " (" + voice.lang + ")", voice.voiceURI));
+  picker.value = Array.from(picker.options).some((o) => o.value === selected) ? selected : "";
+}
+if (speech) {
+  updateVoices();
+  speech.addEventListener("voiceschanged", updateVoices);
+}
+picker.onchange = () => localStorage.setItem("cn-voice-choice", picker.value);
+$("voice").checked = localStorage.getItem("cn-narration") !== "off";
+function speakNext() {
+  if (!speech || currentSpeech || !$("voice").checked || !narrationQueue.length) return;
+  const entry = narrationQueue.shift();
+  const utterance = new SpeechSynthesisUtterance(entry.speaker + ". " + entry.text);
+  const voice = speech.getVoices().find((v) => v.voiceURI === picker.value);
+  if (voice) utterance.voice = voice;
+  currentSpeech = utterance;
+  utterance.onend = () => {
+    if (currentSpeech !== utterance) return;
+    currentSpeech = null;
+    speakNext();
+  };
+  utterance.onerror = (event) => {
+    if (currentSpeech !== utterance) return;
+    currentSpeech = null;
+    if (event.error === "not-allowed") {
+      $("voiceStatus").hidden = false;
+      $("voiceStatus").textContent = "Click anywhere on the room page to enable narration.";
+    }
+  };
+  speech.speak(utterance);
+}
+document.addEventListener("click", () => {
+  if ($("voice").checked && !$("voiceStatus").hidden) {
+    $("voiceStatus").hidden = true;
+    speakNext();
+  }
+});
 $("voice").onchange = () => {
-  if (!$("voice").checked) window.speechSynthesis?.cancel();
+  localStorage.setItem("cn-narration", $("voice").checked ? "on" : "off");
+  if (!$("voice").checked) {
+    narrationQueue = [];
+    currentSpeech = null;
+    speech?.cancel();
+    $("voiceStatus").hidden = true;
+  }
 };
 if (id) {
   $("room").hidden = false;

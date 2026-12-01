@@ -26,7 +26,7 @@ function room(env = {}) {
       new Request("https://room/" + path, {
         method: body ? "POST" : "GET",
         headers: token ? { Authorization: "Bearer " + token } : {},
-        body: body ? JSON.stringify(body) : undefined,
+        body: body ? JSON.stringify(path === "create" ? { autoApprove: false, autoStart: false, ...body } : body) : undefined,
       }),
     );
     return { status: response.status, ...(await response.json()) };
@@ -258,7 +258,7 @@ test("clues reject common forms of visible words", () => {
 
 test("automatic live rooms start after the final introduction", async () => {
   const { req } = room();
-  await req("create", { mode: "live", size: 4, autoApprove: true, autoStart: true });
+  await req("create", { mode: "live", size: 4, autoApprove: null, autoStart: null });
   const seats = [];
   for (const label of ["A", "B", "C", "D"]) {
     seats.push(await req("join", { kind: "external", label }));
