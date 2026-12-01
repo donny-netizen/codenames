@@ -258,3 +258,23 @@ textarea::placeholder {
   color: #adbcc9;
   opacity: 1;
 }
+
+#score { margin-top: 18px; }
+.score-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.score-row > span:first-child { min-width: 64px; }
+.score-blocks { display: flex; gap: 4px; }
+.score-blocks span {
+  width: 11px;
+  height: 11px;
+  border: 1px solid #748291;
+  border-radius: 2px;
+}
+.score-blocks.red .filled { background: #ed6f67; border-color: #ed6f67; }
+.score-blocks.blue .filled { background: #6ab7f0; border-color: #6ab7f0; }

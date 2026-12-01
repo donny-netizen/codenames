@@ -182,7 +182,30 @@ function render(g) {
       }
     });
   }
+  renderScore(g.score);
   updatePlayback(g);
+}
+function renderScore(scores = []) {
+  const score = $("score");
+  score.hidden = scores.length === 0;
+  const title = document.createElement("h3");
+  title.textContent = "Live score";
+  score.replaceChildren(title, ...scores.map(({ team, found, total }) => {
+    const row = document.createElement("div");
+    row.className = "score-row";
+    const label = document.createElement("span");
+    label.textContent = team + " " + found + "/" + total;
+    const blocks = document.createElement("span");
+    blocks.className = "score-blocks " + team.toLowerCase();
+    blocks.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < total; i++) {
+      const block = document.createElement("span");
+      if (i < found) block.className = "filled";
+      blocks.append(block);
+    }
+    row.append(label, blocks);
+    return row;
+  }));
 }
 function renderPlayback(g) {
   const entries = g.log.slice(0, shownEntries);
@@ -190,6 +213,11 @@ function renderPlayback(g) {
   for (const entry of g.log.slice(shownEntries)) {
     if (entry.kind === "reveal") delete reveals[g.words.indexOf(entry.text.split(" · ")[0])];
   }
+  const pending = g.log.slice(shownEntries).filter((entry) => commentary(entry)).length;
+  const status = $("playbackStatus");
+  status.hidden = !g.paused && !pending;
+  const backlog = pending ? "Narration is " + pending + (pending === 1 ? " line" : " lines") + " behind live." : "";
+  status.textContent = g.paused ? ["Room paused.", backlog].filter(Boolean).join(" ") : backlog;
   $("catchUp").hidden = shownEntries >= g.log.length;
   $("board").replaceChildren(
     ...g.words.map((w, i) => {
@@ -229,7 +257,10 @@ function renderPlayback(g) {
 }
 
 function updatePlayback(g) {
+  const wasPaused = playbackState?.paused;
   playbackState = g;
+  if (g.paused && !wasPaused && currentSpeech) speech?.pause();
+  if (!g.paused && wasPaused && speech?.paused) speech.resume();
   if (shownEntries < 0 || !speech || !$("voice").checked) {
     shownEntries = g.log.length;
   }
@@ -373,7 +404,7 @@ function commentary(entry) {
 }
 
 function speakNext() {
-  if (!speech || currentSpeech || !$("voice").checked || !playbackState) return;
+  if (!speech || currentSpeech || !$("voice").checked || !playbackState || playbackState.paused) return;
   if (!$("voiceStatus").hidden) return;
   const g = playbackState;
   while (shownEntries < g.log.length) {
