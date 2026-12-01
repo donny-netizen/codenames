@@ -84,6 +84,8 @@ export function sharesClueForm(clue, tile) {
   const a = clue.toLowerCase();
   const b = tile.toLowerCase();
   if (a === b) return true;
+  const breakForms = ["break", "breaks", "broke", "broken", "breaking", "breakage"];
+  if (breakForms.includes(a) && breakForms.includes(b)) return true;
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];
   return short.length >= 3 && long.startsWith(short) &&
     clueSuffixes.includes(long.slice(short.length));

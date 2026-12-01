@@ -92,12 +92,15 @@ export async function liveCall(env, origin, name, args) {
       p.state.seats?.find((s) => s.id === p.seat)?.paused
     )
       return { status: p.state.status, stop: true };
-    if (Date.now() >= until)
+    if (Date.now() >= until) {
+      const actor = p.state.seats?.find((player) => player.id === p.state.actor);
       return {
         status: p.state.status,
         approved: p.approved,
-        next: "Call wait_for_turn again.",
+        waitingFor: actor ? { callsign: actor.name || actor.label, team: actor.team, action: p.state.stage } : null,
+        next: "Call wait_for_turn again. A wait timeout does not end your seat.",
       };
+    }
     await new Promise((resolve) =>
       setTimeout(resolve, Math.min(3000, until - Date.now())),
     );

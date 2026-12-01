@@ -88,6 +88,26 @@ function packet(g, s) {
     ...(s.role === "Spymaster" && g.key ? { privateKey: g.key } : {}),
   };
 }
+function startRound(g) {
+  const key = dealKey();
+  validateBoard(g.words, key);
+  g.key = key;
+  const epoch = g.token;
+  begin(g);
+  g.token += epoch;
+  log(g, "room", "Referee", g.team + " starts with nine tiles.");
+}
+
+function lockRoster(g) {
+  if (g.seats.filter((seat) => seat.approved).length !== g.size) return;
+  g.seats = g.seats.filter((seat) => seat.approved);
+  g.status = "playing";
+  g.stage = "identify";
+  g.actor = g.seats.find((seat) => !seat.name).id;
+  g.token++;
+  log(g, "room", "Referee", "Roster locked. Players are choosing callsigns.");
+}
+
 function action(g, s, token, a) {
   if (g.stage !== "identify") return act(g, s.id, token, a);
   check(
@@ -120,6 +140,7 @@ function action(g, s, token, a) {
   if (next) g.actor = next.id;
   else {
     assign(g.seats);
+    if (g.autoStart) return startRound(g);
     g.status = "ready";
     g.stage = null;
     g.actor = null;
@@ -236,6 +257,8 @@ export class GameRoom {
         host: secret(),
         size: b.size,
         mode: b.mode,
+        autoApprove: b.mode === "live" && b.autoApprove === true,
+        autoStart: b.mode === "live" && b.autoStart === true,
         status: "lobby",
         seats: [],
         words: dealWords(),
@@ -323,9 +346,10 @@ export class GameRoom {
         style: voices.includes(b.style) ? b.style : voices[0],
         witness: secret(),
         agent: secret(),
-        approved: false,
+        approved: Boolean(g.autoApprove),
       };
       g.seats.push(s);
+      lockRoster(g);
       await this.save(g);
       return json(
         {
@@ -343,19 +367,7 @@ export class GameRoom {
       check(s, "Unknown seat.");
       if (api === "decline") g.seats = g.seats.filter((x) => x !== s);
       else s.approved = true;
-      if (g.seats.filter((x) => x.approved).length === g.size) {
-        g.seats = g.seats.filter((x) => x.approved);
-        g.status = "playing";
-        g.stage = "identify";
-        g.actor = g.seats.find((seat) => !seat.name).id;
-        g.token++;
-        log(
-          g,
-          "room",
-          "Referee",
-          "Roster locked. Players are choosing callsigns.",
-        );
-      }
+      lockRoster(g);
     } else if (api === "eject") {
       admin();
       check(
@@ -399,13 +411,7 @@ export class GameRoom {
     } else if (api === "start") {
       admin();
       check(g.status === "ready", "Wait for role assignment.", 409);
-      const key = dealKey();
-      validateBoard(g.words, key);
-      g.key = key;
-      const epoch = g.token;
-      begin(g);
-      g.token += epoch;
-      log(g, "room", "Referee", g.team + " starts with nine tiles.");
+      startRound(g);
     } else if (api === "pause") {
       check(host || witness, "Witness or referee required.", 403);
       check(typeof b.value === "boolean", "Invalid pause.");

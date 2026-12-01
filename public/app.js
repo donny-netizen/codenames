@@ -59,6 +59,8 @@ onForm("create", async (f) => {
     size: Number(f.get("size")),
     mode: f.get("mode"),
     code: f.get("code"),
+    autoApprove: f.has("autoApprove"),
+    autoStart: f.has("autoStart"),
   });
   remember({ host: room.host }, room.id);
   location.search = "?room=" + room.id;
@@ -111,7 +113,7 @@ function render(g) {
         g.size +
         " seats approved.",
       ready: "Roles assigned. Referee can deal the key.",
-      playing: (actor ? seatName(actor) : "Waiting") + " · " + g.stage,
+      playing: actor ? "Waiting for " + seatName(actor) + " · " + ({identify:"introduction",clue:"clue",discuss:"discussion",final:"guess or pass"}[g.stage] || g.stage) : "Waiting",
       finished: g.log.at(-1)?.text,
     }[g.status] || "");
   $("board").replaceChildren(
@@ -192,7 +194,7 @@ function render(g) {
   }
   const list = $("log");
   list.replaceChildren(
-    ...g.log.map((l) => {
+    ...g.log.toReversed().map((l) => {
       let e = document.createElement("li"),
         s = document.createElement("strong");
       s.textContent = l.speaker;
@@ -201,7 +203,7 @@ function render(g) {
       return e;
     }),
   );
-  list.scrollTop = list.scrollHeight;
+  if (g.log.length !== last) list.scrollTop = 0;
   if (last >= 0 && $("voice").checked && window.speechSynthesis)
     for (const e of g.log.slice(last))
       speechSynthesis.speak(
@@ -237,6 +239,15 @@ async function refresh() {
     }
   }
 }
+$("copyMcp").onclick = async () => {
+  const url = location.origin + "/mcp/live";
+  try {
+    await navigator.clipboard.writeText(url);
+    $("copyMcp").textContent = "MCP server URL copied";
+  } catch {
+    message(url);
+  }
+};
 $("invite").onclick = async () => {
   try {
     await navigator.clipboard.writeText(location.origin + "/invite/" + id);

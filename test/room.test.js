@@ -255,3 +255,25 @@ test("clues reject common forms of visible words", () => {
   assert.equal(sharesClueForm("posting", "POST"), true);
   assert.equal(sharesClueForm("posterior", "POST"), false);
 });
+
+test("automatic live rooms start after the final introduction", async () => {
+  const { req } = room();
+  await req("create", { mode: "live", size: 4, autoApprove: true, autoStart: true });
+  const seats = [];
+  for (const label of ["A", "B", "C", "D"]) {
+    seats.push(await req("join", { kind: "external", label }));
+  }
+  assert.equal((await req("state")).stage, "identify");
+  for (const [index, seat] of seats.entries()) {
+    const p = await req("packet", null, seat.agent);
+    assert.equal(p.active, true);
+    assert.equal((await req("action", {
+      token: p.state.token,
+      action: { name: ["Finch", "Robin", "Heron", "Lark"][index], pick: index + 1 },
+    }, seat.agent)).ok, true);
+  }
+  assert.equal((await req("state")).stage, "clue");
+  assert.equal((await req("join", { kind: "external", label: "Extra" })).status, 409);
+  assert.equal(sharesClueForm("broke", "BROKEN"), true);
+  assert.equal(sharesClueForm("breaking", "BREAK"), true);
+});
