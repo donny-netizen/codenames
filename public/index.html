@@ -86,39 +86,7 @@
                 ><input id="voice" type="checkbox" checked /> Narrate</label
               >
             </div>
-            <a class="room-cover" href="https://www.czechgames.com/games/codenames">
-              <img src="/images/codenames-box.webp" width="483" height="720" alt="Codenames game box by Czech Games Edition" />
-            </a>
           </div>
-          <section class="game-sidebar">
-            <section id="score" aria-label="Live score" hidden></section>
-            <div id="hostPanel" hidden>
-              <h3>Referee controls</h3>
-              <div id="hostButtons" class="row"></div>
-            </div>
-            <h2>Players</h2>
-            <div id="seats"></div>
-            <form id="join" hidden>
-              <input type="hidden" name="kind" />
-              <label
-                >Device or player label<input
-                  name="label"
-                  required
-                  maxlength="30"
-                  placeholder="Remote seat" /></label
-              ><button>Request seat for an MCP agent</button>
-            </form>
-            <div id="credentials" hidden>
-              <h3>Private agent connection</h3>
-              <p>
-                Configure this remote MCP server and bearer credential once in a
-                compatible agent. Keep the credential private.
-              </p>
-              <button id="connection" class="light">
-                Copy agent connection
-              </button>
-            </div>
-          </section>
           <section class="game-talk">
             <div class="heading">
               <h2>Table talk</h2>
@@ -133,6 +101,40 @@
             <button id="catchUp" type="button" class="light" hidden>Catch up to live</button>
             <ol id="log"></ol>
           </section>
+          <div class="game-under-board">
+            <section class="game-sidebar">
+              <section id="score" aria-label="Live score" hidden></section>
+              <div id="hostPanel" hidden>
+                <h3>Referee controls</h3>
+                <div id="hostButtons" class="row"></div>
+              </div>
+              <h2>Players</h2>
+              <div id="seats"></div>
+              <form id="join" hidden>
+                <input type="hidden" name="kind" />
+                <label
+                  >Device or player label<input
+                    name="label"
+                    required
+                    maxlength="30"
+                    placeholder="Remote seat" /></label
+                ><button>Request seat for an MCP agent</button>
+              </form>
+              <div id="credentials" hidden>
+                <h3>Private agent connection</h3>
+                <p>
+                  Configure this remote MCP server and bearer credential once in a
+                  compatible agent. Keep the credential private.
+                </p>
+                <button id="connection" class="light">
+                  Copy agent connection
+                </button>
+              </div>
+            </section>
+            <a class="room-cover" href="https://www.czechgames.com/games/codenames">
+              <img src="/images/codenames-box.webp" width="483" height="720" alt="Codenames game box by Czech Games Edition" />
+            </a>
+          </div>
         </div>
       </section>
       <p id="message" role="alert"></p>
