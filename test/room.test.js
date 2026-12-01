@@ -302,10 +302,35 @@ test("automatic live rooms start after the final introduction", async () => {
   const guessing = await req("state");
   await req("narrated", { target: guessing.narrationTarget }, host);
   const operative = seats.find((seat) => seat.id === guessing.actor);
-  await req("action", { token: guessing.token, action: { tile, banter: "This is definitely fine." } }, operative.agent);
+  assert.equal((await req("replace", { id: operative.id }, operative.witness)).status, 403);
+  const replacement = await req("replace", { id: operative.id }, host);
+  assert.equal((await req("packet", null, operative.agent)).status, 403);
+  const resumed = await req("packet", null, replacement.agent);
+  assert.equal(resumed.active, true);
+  assert.equal(resumed.role, "Operative");
+  await req("action", { token: resumed.state.token, action: { tile, banter: "This is definitely fine." } }, replacement.agent);
   const final = await req("state");
   assert.equal(final.assassinatedTeam, guessing.team);
   assert.equal(final.winner, guessing.team === "Red" ? "Blue" : "Red");
   assert.deepEqual(final.log.filter((entry) => entry.kind === "banter").map((entry) => entry.text), ["This is definitely fine."]);
 
+});
+
+test("body cap applies to room and live connector requests", async () => {
+  const { req } = room();
+  assert.equal((await req("create", { padding: "é".repeat(5000) })).status, 413);
+  const overflow = new Request("https://game.example/mcp/live", {
+    method: "POST", body: JSON.stringify({ padding: "x".repeat(8200) }),
+  });
+  assert.equal((await worker.fetch(overflow, {})).status, 413);
+});
+
+test("room creation limiter and required host code reject before creating a game", async () => {
+  const { req } = room({ REQUIRE_HOST_CODE: "true" });
+  assert.equal((await req("create", { mode: "live", size: 4 })).status, 503);
+  const request = new Request("https://game.example/api/rooms", {
+    method: "POST", headers: { "CF-Connecting-IP": "192.0.2.1" }, body: "{}",
+  });
+  const env = { ROOM_CREATION_LIMIT: { limit: async () => ({success: false}) } };
+  assert.equal((await worker.fetch(request, env)).status, 429);
 });

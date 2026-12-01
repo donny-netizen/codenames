@@ -6,8 +6,17 @@ const idPattern = /^[a-f0-9]{32}$/;
 export default {
   async fetch(request, env) {
     const u = new URL(request.url);
-    if (u.pathname === "/mcp/live") return probe(request, env, true);
-    if (u.pathname === "/mcp/wait-trial") return probe(request, env);
+    const ip = request.headers.get("CF-Connecting-IP");
+    if (ip) {
+      const limiter = u.pathname === "/api/rooms" && request.method === "POST"
+        ? env.ROOM_CREATION_LIMIT
+        : (u.pathname.startsWith("/mcp/") || u.pathname.endsWith("/join"))
+          ? env.AGENT_REQUEST_LIMIT : null;
+      if (limiter && !(await limiter.limit({ key: ip })).success)
+        return Response.json({ error: "Too many requests. Try again shortly." }, { status: 429, headers: { "Retry-After": "60" } });
+    }
+    if (u.pathname === "/mcp/live" || u.pathname === "/mcp/wait-trial")
+      return probe(request, env);
     if (u.pathname === "/api/health")
       return Response.json({ service: "codenames", version: 1 });
     if (u.pathname === "/api/rooms" && request.method === "POST") {

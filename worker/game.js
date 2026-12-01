@@ -27,26 +27,20 @@ export function validateBoard(words, key) {
   );
 }
 export function assign(seats) {
-  const sorted = [...seats].sort((a, b) =>
-    a.name.toLowerCase().localeCompare(b.name.toLowerCase(), "en"),
-  );
-  sorted.forEach((s, i) => {
-    s.rank = i + 1;
-    s.score = s.rank + s.pick;
-    s.team = s.score % 2 ? "Red" : "Blue";
-  });
-  const best = [...sorted].sort(
-    (a, b) =>
-      b.score - a.score || a.name.length - b.name.length || a.rank - b.rank,
-  );
-  for (const team of ["Red", "Blue"]) {
-    const members = best.filter((s) => s.team === team);
-    while (members.length > seats.length / 2) members.pop().team = other(team);
+  const shuffled = [...seats];
+  const random = new Uint32Array(1);
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const limit = 2 ** 32 - (2 ** 32 % (i + 1));
+    do crypto.getRandomValues(random); while (random[0] >= limit);
+    const j = random[0] % (i + 1);
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
-  for (const team of ["Red", "Blue"])
-    best
-      .filter((s) => s.team === team)
-      .forEach((s, i) => (s.role = i ? "Operative" : "Spymaster"));
+  const half = shuffled.length / 2;
+  shuffled.forEach((seat, index) => {
+    seat.rank = index + 1;
+    seat.team = index < half ? "Red" : "Blue";
+    seat.role = index % half === 0 ? "Spymaster" : "Operative";
+  });
 }
 export const other = (t) => (t === "Red" ? "Blue" : "Red");
 const operatives = (g) =>

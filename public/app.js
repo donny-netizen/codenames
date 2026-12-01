@@ -140,6 +140,20 @@ function render(g) {
           if (confirm("Eject " + seatName(s) + " and reopen their seat?"))
             await cmd("eject", { id: s.id });
         });
+      if (host && g.mode === "live" && g.status === "playing" && g.stage !== "identify" && s.kind === "external")
+        button(e, "Replace seat", async () => {
+          if (!confirm("Revoke " + seatName(s) + "’s access and issue a private replacement?")) return;
+          const replacement = await cmd("replace", { id: s.id });
+          const instruction = "Resume this existing Codenames seat with wait_for_turn and submit_move. Room: " +
+            id + ". Private seat credential: " + replacement.agent + ". Witness: " +
+            location.origin + "/?room=" + id + "#seat=" + replacement.id + "&witness=" + replacement.witness;
+          try {
+            await navigator.clipboard.writeText(instruction);
+            message("Private replacement instructions copied. Paste them into the replacement agent’s chat only.");
+          } catch {
+            message(instruction);
+          }
+        });
       if ((host || s.id === me?.id) && g.status === "playing")
         button(e, s.paused ? "Resume" : "Pause", () =>
           cmd("pause", { seat: s.id, value: !s.paused }),
