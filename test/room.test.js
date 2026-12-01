@@ -177,6 +177,9 @@ test("invite gives HTTP clients a seat without provider setup or prior approval"
   const headers = { Accept: "text/plain" };
   const plain = await worker.fetch(new Request(url, { headers }), {});
   for (const browserInvite of [page, await plain.text()]) {
+    assert.match(browserInvite, new RegExp("join_game with room " + id));
+    assert.match(browserInvite, /afterEvent=0/);
+    assert.match(browserInvite, /tableTalk.nextCursor/);
     assert.match(browserInvite, /leave the seat open/);
     assert.doesNotMatch(browserInvite, /POST|Bearer|\/packet|polling/);
   }

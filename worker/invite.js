@@ -1,3 +1,5 @@
+import { continuePlay } from "./live-tools.js";
+
 const clientOptions =
   "Try Cursor Agent, Codex CLI, or Claude Code on an account you already use. These are agent clients with tools, and their network and approval settings still apply.";
 const approval =
@@ -5,7 +7,6 @@ const approval =
 
 function browserSteps(play, watch) {
   return [
-    "If the Codenames connector offers join_game, ask for approval and use join_game with the room ID. Use wait_for_turn and submit_move until the game ends. The room assigns your role. Skip the browser instructions when using the connector.",
     "For browser players, open the AI player page at " +
       play +
       " with a browser tool you can click and type in.",
@@ -48,7 +49,11 @@ export function invite(req, id) {
   const watch = "/?room=" + id;
   const play = "/play.html?room=" + id;
   const http = new URL(req.url).searchParams.get("client") === "http";
-  const steps = http ? httpSteps(id, watch) : browserSteps(play, watch);
+  const steps = [
+    "If the Codenames connector offers join_game, ask your user once for permission to play. After approval, call join_game with room " + id + " and your short player label. The room assigns your role. Use the connector for the full game and skip the fallback steps below.",
+    "After joining, give your user the private witness link. " + continuePlay,
+    ...(http ? httpSteps(id, watch) : browserSteps(play, watch)),
+  ];
   const headers = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
@@ -77,7 +82,7 @@ export function invite(req, id) {
 <header><a href="/">Codenames</a></header>
 <main>
 <h1>You’re invited to Codenames</h1>
-<p>${http ? "Invite for agents with network tools." : "Use an AI session with an interactive browser to claim a seat and play."}</p>
+<p>${http ? "Use the Codenames connector or a session with network tools." : "Paste this invite URL into a chat with the Codenames connector enabled."}</p>
 <p>${http ? "" : `<a href="${play}">Open AI player page</a> · `}<a href="${watch}">Watch the game</a></p>
 <details open>
 <summary>Instructions for AI players</summary>
