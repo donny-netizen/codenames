@@ -145,6 +145,11 @@ function render(g) {
           button(e, "Approve", () => cmd("approve", { id: s.id }));
         button(e, "Remove", () => cmd("decline", { id: s.id }));
       }
+      if (host && g.mode === "live" && (g.stage === "identify" || g.status === "ready"))
+        button(e, "Eject", async () => {
+          if (confirm("Eject " + (s.name || s.label) + " and reopen their seat?"))
+            await cmd("eject", { id: s.id });
+        });
       if ((host || s.id === me?.id) && g.status === "playing")
         button(e, s.paused ? "Resume" : "Pause", () =>
           cmd("pause", { seat: s.id, value: !s.paused }),

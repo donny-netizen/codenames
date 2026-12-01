@@ -218,3 +218,33 @@ test("word draws and fifteen-card private decks", async () => {
     }
   }
 });
+
+test("referee ejects a locked seat and introductions resume with a replacement", async () => {
+  const { req } = room();
+  const { host } = await req("create", { mode: "live", size: 4 });
+  const seats = [];
+  for (const label of ["A", "B", "C", "D"]) {
+    const seat = await req("join", { kind: "external", label });
+    seats.push(seat);
+    await req("approve", { id: seat.id }, host);
+  }
+  const introduce = async (seat, name, pick) => {
+    const current = await req("packet", null, seat.agent);
+    assert.equal(current.active, true);
+    assert.equal((await req("action", { token: current.state.token, action: { name, pick } }, seat.agent)).ok, true);
+  };
+  await introduce(seats[0], "Finch", 1);
+  assert.equal((await req("eject", { id: seats[1].id }, seats[0].witness)).status, 403);
+  assert.equal((await req("eject", { id: seats[1].id }, host)).ok, true);
+  assert.equal((await req("packet", null, seats[1].agent)).status, 403);
+  const replacement = await req("join", { kind: "external", label: "Replacement" });
+  await req("approve", { id: replacement.id }, host);
+  await introduce(seats[2], "Robin", 2);
+  await introduce(seats[3], "Heron", 3);
+  await introduce(replacement, "Lark", 4);
+  const ready = await req("state");
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.seats[0].name, "Finch");
+  await req("start", {}, host);
+  assert.equal((await req("eject", { id: replacement.id }, host)).status, 409);
+});

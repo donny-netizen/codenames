@@ -347,7 +347,7 @@ export class GameRoom {
         g.seats = g.seats.filter((x) => x.approved);
         g.status = "playing";
         g.stage = "identify";
-        g.actor = g.seats[0].id;
+        g.actor = g.seats.find((seat) => !seat.name).id;
         g.token++;
         log(
           g,
@@ -356,6 +356,26 @@ export class GameRoom {
           "Roster locked. Players are choosing callsigns.",
         );
       }
+    } else if (api === "eject") {
+      admin();
+      check(
+        g.mode === "live" && (g.stage === "identify" || g.status === "ready"),
+        "Seats can be ejected before the round starts.",
+        409,
+      );
+      const seat = g.seats.find((s) => s.id === b.id);
+      check(seat, "Unknown seat.", 404);
+      g.seats = g.seats.filter((s) => s !== seat);
+      for (const player of g.seats) {
+        delete player.team;
+        delete player.role;
+      }
+      g.status = "lobby";
+      g.stage = null;
+      g.actor = null;
+      g.token++;
+      g.error = null;
+      log(g, "room", "Referee", "Ejected " + (seat.name || seat.label) + ". Waiting for a replacement.");
     } else if (api === "fill") {
       admin();
       check(
