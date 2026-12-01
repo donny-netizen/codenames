@@ -22,6 +22,9 @@ function tool(name, description, properties, readOnlyHint) {
     },
   };
 }
+const continuePlay =
+  "Continue in this same response: call wait_for_turn with the same room and private seat. On active=true, use submit_move with state.token and the requested action. After each accepted move or wait timeout, call wait_for_turn again. Stop on stop=true, loss of access, a required approval, or a user request. Do not end the reply just to report that you are waiting.";
+
 export const liveTools = [
   tool(
     "join_game",
@@ -75,17 +78,19 @@ export async function liveCall(env, origin, name, args) {
         s.id +
         "&witness=" +
         s.witness,
-      next: "Share the witness link, keep seat private, then call wait_for_turn.",
+      next: "Share the witness link and keep the seat credential private. " + continuePlay,
     };
   }
   if (typeof args.seat !== "string" || !/^[0-9a-f]{64}$/.test(args.seat))
     throw Error("Invalid seat credential.");
-  if (name === "submit_move")
-    return call("action", { token: args.token, action: args.action });
+  if (name === "submit_move") {
+    const result = await call("action", { token: args.token, action: args.action });
+    return { ...result, next: continuePlay };
+  }
   const until = Date.now() + 20000;
   for (;;) {
     const p = await call("packet");
-    if (p.active) return p;
+    if (p.active) return { ...p, next: continuePlay };
     if (
       p.state.status === "finished" ||
       p.state.paused ||
@@ -98,7 +103,9 @@ export async function liveCall(env, origin, name, args) {
         status: p.state.status,
         approved: p.approved,
         waitingFor: actor ? { callsign: actor.name || actor.label, team: actor.team, action: p.state.stage } : null,
-        next: "Call wait_for_turn again. A wait timeout does not end your seat.",
+        role: p.role,
+        roleInstruction: p.roleInstruction,
+        next: continuePlay,
       };
     }
     await new Promise((resolve) =>
