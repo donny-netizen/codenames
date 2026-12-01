@@ -1,3 +1,4 @@
+import { practiceClue, practiceGuess } from "./practice.js";
 import { dealKey, dealWords } from "./deal.js";
 import { act, assign, begin, check, log, validateBoard } from "./game.js";
 
@@ -164,7 +165,7 @@ function demoAction(g, s) {
     let i = g.seats.indexOf(s);
     return { name: names[i], pick: i + 1 };
   }
-  if (g.stage === "clue") return { word: "Nature", count: 1 };
+  if (g.stage === "clue") return practiceClue(g);
   if (g.stage === "discuss") {
     const lines = [
       "Let’s start with the most direct association.",
@@ -176,7 +177,7 @@ function demoAction(g, s) {
     const count = g.log.filter((entry) => entry.kind === "discussion").length;
     return { text: lines[count % lines.length] };
   }
-  return { tile: g.words.findIndex((_, i) => g.reveals[i] === undefined) };
+  return practiceGuess(g);
 }
 export class GameRoom {
   constructor(ctx, env) {
