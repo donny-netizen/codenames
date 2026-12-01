@@ -297,19 +297,28 @@ function recommendedVoices(voices) {
   const preferred = [
     /siri.*(?:voice\s*)?4\b/i, /siri/i, /premium|natural|neural/i,
     /enhanced/i, /google.*(?:english|en-us)/i,
-    /\b(?:ava|allison|samantha|karen|daniel|serena|aria|jenny|guy|zira|david)\b/i,
+    /\b(?:aaron|ava|allison|samantha|karen|daniel|serena|aria|jenny|guy|zira|david)\b/i,
   ];
   const rank = (voice) => {
     const index = preferred.findIndex((pattern) => pattern.test(voice.name));
     return index === -1 ? preferred.length + Number(!voice.default) : index;
   };
-  return voices
+  const ranked = voices
     .filter((voice) => /^en(?:[-_]|$)/i.test(voice.lang))
     .sort((a, b) => rank(a) - rank(b))
     .filter((voice, index, sorted) =>
       sorted.findIndex((other) => other.name === voice.name && other.lang === voice.lang) === index,
-    )
-    .slice(0, 6);
+    );
+  const upgraded = ranked.filter((voice) =>
+    !/google/i.test(voice.name) && /enhanced|premium/i.test(voice.name + " " + voice.voiceURI),
+  );
+  const google = ranked.filter((voice) => /google/i.test(voice.name)).slice(0, 3);
+  const shortlist = new Set([...upgraded, ...google]);
+  for (const voice of ranked) {
+    if (shortlist.size >= 6) break;
+    if (!/google/i.test(voice.name) || !google.length) shortlist.add(voice);
+  }
+  return ranked.filter((voice) => shortlist.has(voice));
 }
 function updateVoices() {
   const selected = localStorage.getItem("cn-voice-choice") || "";
