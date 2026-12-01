@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { GameRoom } from "../worker/room.js";
-import worker from "../worker/index.js";
+import worker, { GameArchive } from "../worker/index.js";
 import { assign, validateBoard, sharesClueForm } from "../worker/game.js";
 
 function room(env = {}, refereePlaysAudio = true) {
@@ -20,7 +20,8 @@ function room(env = {}, refereePlaysAudio = true) {
       },
     },
   };
-  const service = new GameRoom(ctx);
+  ctx.id = "test-room";
+  const service = new GameRoom(ctx, env);
   const bindings = { ...env, ROOMS: { idFromName: (name) => name, get: () => service } };
   async function req(path, body, token) {
     const request = new Request(path === "create" ? "https://game.example/api/rooms" : "https://room/" + path, {
@@ -368,4 +369,33 @@ test("live referee fills empty seats after an external agent joins", async () =>
   assert.equal(state.seats.find((seat) => seat.id === join.id).model, "Provider Example 3");
   assert.equal(new Set(state.seats.map((seat) => seat.pick)).size, 6);
   assert.equal(new Set(state.seats.map((seat) => seat.name)).size, 6);
+});
+
+test("finished games archive once and survive room closure", async () => {
+  const db = new DatabaseSync(":memory:");
+  const archive = new GameArchive({ storage: { sql: { exec(sql, ...args) {
+    const rows = db.prepare(sql).all(...args);
+    return { toArray: () => rows };
+  } } } });
+  const GAME_ARCHIVE = { idFromName: (name) => name, get: () => ({
+    fetch: (url, options) => archive.fetch(new Request(url, options)),
+  }) };
+  const env = { GAME_ARCHIVE, ROOM_HOST_CODE: "test-code" };
+  const { req, service } = room(env);
+  const { host } = await req("create", { mode: "practice", size: 4, code: "test-code" });
+  const game = service.read("game");
+  game.status = "finished";
+  game.log.push({ kind: "result", speaker: "Referee", text: "Red wins." });
+  service.write("game", game);
+  await service.alarm();
+  await service.alarm();
+  await req("end", {}, host);
+  const exported = async (code) => worker.fetch(new Request("https://game.example/api/game-export", {
+    method: "POST", body: JSON.stringify({ code }),
+  }), env);
+  assert.equal((await exported("wrong")).status, 403);
+  const { records } = await (await exported("test-code")).json();
+  assert.equal(records.length, 1);
+  assert.equal(records[0].winner, "Red");
+  assert.equal(Object.hasOwn(records[0], "host"), false);
 });

@@ -61,6 +61,46 @@ onForm("create", async (f) => {
   remember({ host: room.host }, room.id);
   location.search = "?room=" + room.id;
 });
+$("exportGames").onclick = async (event) => {
+  const code = $("create").elements.code.value;
+  if (!code) {
+    message("Enter the referee code to export saved games.");
+    $("create").elements.code.focus();
+    return;
+  }
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const lines = [];
+    let after = 0;
+    do {
+      const response = await fetch("/api/game-export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, after }),
+      });
+      const page = await response.json();
+      if (!response.ok) throw Error(page.error || "Could not export games.");
+      for (const record of page.records) lines.push(JSON.stringify(record) + "\n");
+      after = page.next;
+    } while (after !== null);
+    if (!lines.length) {
+      message("There are no saved games yet.");
+      return;
+    }
+    const url = URL.createObjectURL(new Blob(lines, { type: "application/x-ndjson" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "codenames-games.ndjson";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    message("Exported " + lines.length + " finished games.");
+  } catch (error) {
+    message(error);
+  } finally {
+    button.disabled = false;
+  }
+};
 onForm("join", async (f) => {
   const v = await api("join", Object.fromEntries(f));
   remember(v);
@@ -97,8 +137,7 @@ function render(g) {
   $("roomSetup").hidden = Boolean(g.score?.length);
   $("kind").textContent =
     g.mode === "practice" ? "Practice · simulated players" : "Live game";
-  $("title").textContent =
-    g.status === "finished" ? "Round complete" : "Game room";
+  $("title").hidden = g.status !== "finished";
   const actor = g.seats.find((x) => x.id === g.actor);
   $("status").textContent =
     (g.errorDetail ? g.errorDetail + " " : "") +
@@ -281,9 +320,10 @@ function renderPlayback(g) {
   );
   list.scrollTop = 0;
   if (g.status === "finished" && shownEntries < g.log.length) {
-    $("title").textContent = "Game room";
+    $("title").hidden = true;
     $("status").textContent = "Playing back the round";
   } else if (g.status === "finished") {
+    $("title").hidden = false;
     $("title").textContent = g.winner ? "Round complete · " + g.winner + " wins" : "Round complete";
     $("status").textContent = "";
   }

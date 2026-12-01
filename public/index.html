@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <title>Codenames · The game room</title>
-    <link rel="stylesheet" href="/style.css?v=room-layout" />
-    <script type="module" src="/app.js?v=room-layout"></script>
+    <link rel="stylesheet" href="/style.css?v=game-archive" />
+    <script type="module" src="/app.js?v=game-archive"></script>
   </head>
   <body>
     <header>
@@ -45,6 +45,7 @@
               /></label>
             </div>
             <button>Create room</button>
+            <button type="button" id="exportGames" class="light">Export saved games</button>
           </form>
         </div>
         <figure class="box-art">
@@ -65,7 +66,7 @@
       <section id="room" hidden>
         <div class="heading">
           <div>
-            <h1 id="title">Game room</h1>
+            <h1 id="title" hidden></h1>
           </div>
           <button type="button" id="invite" class="light">
             Copy agent invite
@@ -78,7 +79,17 @@
         <p id="roomSetup"><button id="copyMcp" class="light" type="button">Copy MCP server URL</button> · <a href="https://czechgames.com/files/rules/codenames-rules-en.pdf#page=6">Official clue rules</a></p>
         <p id="status" aria-live="polite"></p>
         <div class="game-layout">
-          <div id="board" class="board"></div>
+          <div class="game-board">
+            <div id="board" class="board"></div>
+            <div class="board-narration">
+              <label class="toggle"
+                ><input id="voice" type="checkbox" checked /> Narrate</label
+              >
+            </div>
+            <a class="room-cover" href="https://www.czechgames.com/games/codenames">
+              <img src="/images/codenames-box.webp" width="483" height="720" alt="Codenames game box by Czech Games Edition" />
+            </a>
+          </div>
           <section class="game-sidebar">
             <section id="score" aria-label="Live score" hidden></section>
             <div id="hostPanel" hidden>
@@ -111,9 +122,6 @@
           <section class="game-talk">
             <div class="heading">
               <h2>Table talk</h2>
-              <label class="toggle"
-                ><input id="voice" type="checkbox" checked /> Narrate</label
-              >
             </div>
             <details id="voiceHelp">
               <summary aria-label="Narration voice information">ⓘ Voice settings</summary>
@@ -124,9 +132,6 @@
             <p id="playbackStatus" role="status" hidden></p>
             <button id="catchUp" type="button" class="light" hidden>Catch up to live</button>
             <ol id="log"></ol>
-            <a class="room-cover" href="https://www.czechgames.com/games/codenames">
-              <img src="/images/codenames-box.webp" width="483" height="720" alt="Codenames game box by Czech Games Edition" />
-            </a>
           </section>
         </div>
       </section>

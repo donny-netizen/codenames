@@ -2,6 +2,7 @@ import { readJson } from "./request.js";
 import { probe } from "./wait-probe.js";
 import qrcode from "qrcode-generator";
 import { invite } from "./invite.js";
+export { GameArchive } from "./archive.js";
 export { GameRoom } from "./room.js";
 const idPattern = /^[a-f0-9]{32}$/;
 export default {
@@ -9,7 +10,7 @@ export default {
     const u = new URL(request.url);
     const ip = request.headers.get("CF-Connecting-IP");
     if (ip) {
-      const limiter = u.pathname === "/api/rooms" && request.method === "POST"
+      const limiter = ["/api/rooms", "/api/game-export"].includes(u.pathname) && request.method === "POST"
         ? env.ROOM_CREATION_LIMIT
         : (u.pathname.startsWith("/mcp/") || u.pathname.endsWith("/join"))
           ? env.AGENT_REQUEST_LIMIT : null;
@@ -20,6 +21,20 @@ export default {
       return probe(request, env);
     if (u.pathname === "/api/health")
       return Response.json({ service: "codenames", version: 1 });
+    if (u.pathname === "/api/game-export" && request.method === "POST") {
+      try {
+        const input = await readJson(request);
+        if (!env.ROOM_HOST_CODE || input?.code !== env.ROOM_HOST_CODE)
+          return Response.json({ error: "Incorrect referee code." }, { status: 403 });
+        const after = input.after ?? 0;
+        if (!Number.isSafeInteger(after) || after < 0)
+          return Response.json({ error: "Invalid archive page." }, { status: 400 });
+        const archive = env.GAME_ARCHIVE.get(env.GAME_ARCHIVE.idFromName("completed-games"));
+        return await archive.fetch("https://archive/?after=" + after);
+      } catch (error) {
+        return Response.json({ error: error.status ? error.message : "Archive unavailable." }, { status: error.status || 503 });
+      }
+    }
     if (u.pathname === "/api/rooms" && request.method === "POST") {
       const secret = env.ROOM_HOST_CODE;
       if (env.REQUIRE_HOST_CODE === "true" && !secret)

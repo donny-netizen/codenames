@@ -221,9 +221,33 @@ function demoAction(g, s) {
     earlierClues: earlierTeamClues(g, s.team), token: g.token,
   });
 }
+function gameRecord(g) {
+  const { winner, assassinatedTeam, score, words, reveals, log } = publicState(g);
+  return {
+    format: "codenames-game-log-v1",
+    mode: g.mode,
+    createdAt: g.expires - lifespan,
+    winner,
+    assassinatedTeam,
+    score,
+    words,
+    reveals,
+    players: g.seats.map((seat) => ({
+      callsign: seat.name,
+      role: seat.role,
+      team: seat.team,
+      kind: seat.kind,
+      model: seat.kind === "demo" ? "Scripted practice bot" : seat.model ?? null,
+      modelSource: seat.kind === "demo" ? "server" : seat.model ? "self-reported" : null,
+    })),
+    events: log,
+  };
+}
+
 export class GameRoom {
-  constructor(ctx) {
+  constructor(ctx, env = {}) {
     this.ctx = ctx;
+    this.archive = env.GAME_ARCHIVE;
     this.sql = ctx.storage.sql;
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS items (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
@@ -249,7 +273,21 @@ export class GameRoom {
   }
   webSocketClose() {}
   webSocketError() {}
+  async archiveGame(g) {
+    if (!this.archive || g.status !== "finished" || this.read("archived")) return;
+    const archive = this.archive.get(this.archive.idFromName("completed-games"));
+    const room = this.ctx.id.toString();
+    const result = await archive.fetch("https://archive/" + room, {
+      method: "PUT",
+      body: JSON.stringify({ ...gameRecord(g), gameId: room }),
+    });
+    if (!result.ok) throw Error("Finished game could not be archived.");
+    if (this.read("game")) this.write("archived", true);
+  }
+
   schedule(g) {
+    if (this.archive && g.status === "finished" && !this.read("archived"))
+      return this.ctx.storage.setAlarm(Date.now() + 1000);
     let active = g.seats.find((s) => s.id === g.actor);
     let run =
       g.status === "playing" &&
@@ -304,6 +342,7 @@ export class GameRoom {
     }
     let g = this.read("game");
     if (g && Date.now() >= g.expires) {
+      await this.archiveGame(g);
       this.erase();
       g = null;
     }
@@ -357,26 +396,7 @@ export class GameRoom {
     if (api === "record" && method === "GET") {
       admin();
       check(g.status === "finished", "The game log is available after the round.", 409);
-      const { winner, assassinatedTeam, score, words, reveals, log } = publicState(g);
-      return json({
-        format: "codenames-game-log-v1",
-        mode: g.mode,
-        createdAt: g.expires - lifespan,
-        winner,
-        assassinatedTeam,
-        score,
-        words,
-        reveals,
-        players: g.seats.map((seat) => ({
-          callsign: seat.name,
-          role: seat.role,
-          team: seat.team,
-          kind: seat.kind,
-          model: seat.kind === "demo" ? "Scripted practice bot" : seat.model ?? null,
-          modelSource: seat.kind === "demo" ? "server" : seat.model ? "self-reported" : null,
-        })),
-        events: log,
-      });
+      return json(gameRecord(g));
     }
     if (api === "packet" && method === "GET") {
       check(agent && agent.kind === "external", "Agent access required.", 403);
@@ -528,6 +548,7 @@ export class GameRoom {
       action(g, agent, b.token, b.action);
     } else if (api === "end") {
       admin();
+      await this.archiveGame(g);
       this.erase();
       await this.ctx.storage.deleteAlarm();
       return json({ ok: true });
@@ -605,6 +626,14 @@ export class GameRoom {
   async alarm() {
     let g = this.read("game");
     if (!g) return;
+    if (this.archive && g.status === "finished" && !this.read("archived")) {
+      try {
+        await this.archiveGame(g);
+      } catch {
+        await this.ctx.storage.setAlarm(Date.now() + 60000);
+        return;
+      }
+    }
     if (g.expires <= Date.now()) {
       this.erase();
       return;

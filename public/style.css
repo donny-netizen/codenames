@@ -286,26 +286,30 @@ textarea::placeholder {
 #room #status { margin: .6rem 0; }
 .game-layout {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  grid-template-areas: "board talk" "sidebar talk";
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  grid-template-areas: "board sidebar" "talk sidebar";
+  grid-template-rows: auto 1fr;
   gap: 14px 20px;
   align-items: start;
 }
-.game-layout > .board { grid-area: board; }
+.game-board {
+  grid-area: board;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.board-narration label { margin: 3px 0 0; }
 .game-sidebar { grid-area: sidebar; }
 .game-talk { grid-area: talk; }
 .game-layout .tile { min-height: 48px; padding: 5px; font-size: clamp(11px, 1.5vw, 16px); }
 .game-sidebar > section, .game-sidebar > #hostPanel { margin: 0 0 14px; }
 .game-talk #log { max-height: 310px; margin: 8px 0; }
-.room-cover { display: block; width: 76px; margin: 8px 0; }
+.room-cover { width: clamp(115px, 18vw, 170px); }
 .room-cover img { display: block; height: auto; }
 #roomSetup { margin: 8px 0; }
-@media (min-width: 1000px) {
-  .game-layout {
-    grid-template-columns: minmax(0, 205px) minmax(0, 1.8fr) minmax(0, 1fr);
-    grid-template-areas: "sidebar board talk";
-  }
-}
 @media (max-width: 640px) {
   .game-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "board" "sidebar" "talk"; }
+  .game-board { grid-template-columns: minmax(0, 1fr); }
+  .room-cover { grid-row: 3; }
 }
