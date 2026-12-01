@@ -324,12 +324,21 @@ if (speech) {
   updateVoices();
   speech.addEventListener("voiceschanged", updateVoices);
 }
-picker.onchange = () => localStorage.setItem("cn-voice-choice", picker.value);
+picker.onchange = () => {
+  localStorage.setItem("cn-voice-choice", picker.value);
+  if (!speech) return;
+  currentSpeech = null;
+  speech.cancel();
+  speak("Play Code Names");
+};
 $("voice").checked = localStorage.getItem("cn-narration") !== "off";
 function speakNext() {
   if (!speech || currentSpeech || !$("voice").checked || !narrationQueue.length) return;
   const entry = narrationQueue.shift();
-  const utterance = new SpeechSynthesisUtterance(entry.speaker + ". " + entry.text);
+  speak(entry.speaker + ". " + entry.text);
+}
+function speak(text) {
+  const utterance = new SpeechSynthesisUtterance(text);
   const voices = speech.getVoices();
   const voice = picker.value
     ? voices.find((v) => v.voiceURI === picker.value)
