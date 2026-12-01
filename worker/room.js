@@ -407,7 +407,18 @@ export class GameRoom {
           seat: agent.id,
           state: { status: g.status },
         });
-      return json(packet(g, agent));
+      const result = packet(g, agent);
+      const after = url.searchParams.get("afterEvent");
+      if (after !== null && /^\d+$/.test(after)) {
+        const cursor = Math.min(Number(after), g.log.length);
+        const start = Math.max(cursor, g.log.length - 12);
+        result.tableTalk = {
+          nextCursor: g.log.length,
+          skipped: start - cursor,
+          events: g.log.slice(start),
+        };
+      }
+      return json(result);
     }
     if (api === "key" && method === "GET") {
       check(host || (agent?.approved && agent.role === "Spymaster"), "Private key.", 403);

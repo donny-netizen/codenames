@@ -121,6 +121,10 @@ test("remote seat returns for a later turn, role privacy, pause and replay", asy
   assert.equal(current.words.length, 25);
   assert.equal((await req("key")).status, 403);
   current = await state();
+  const talk = (await req("packet?afterEvent=0", null, seats[0].agent)).tableTalk;
+  assert.deepEqual(talk.events, current.log.slice(-12));
+  assert.equal(talk.nextCursor, current.log.length);
+  assert.deepEqual((await req("packet?afterEvent=" + talk.nextCursor, null, seats[0].agent)).tableTalk.events, []);
   for (const s of seats) {
     let r = current.seats.find((x) => x.id === s.id).role;
     assert.equal((await req("key", null, s.witness)).status, 403);
