@@ -213,9 +213,8 @@ function demoAction(g, s) {
   });
 }
 export class GameRoom {
-  constructor(ctx, env) {
+  constructor(ctx) {
     this.ctx = ctx;
-    this.env = env;
     this.sql = ctx.storage.sql;
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS items (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
@@ -303,10 +302,6 @@ export class GameRoom {
       check(!g, "Already created.", 409);
       check([4, 6].includes(b.size), "Choose four or six.");
       check(b.mode === "practice" || b.mode === "live", "Select a room mode.");
-      if (this.env.REQUIRE_HOST_CODE === "true")
-        check(this.env.ROOM_HOST_CODE, "Room creation is not configured.", 503);
-      if (this.env.ROOM_HOST_CODE)
-        check(b.code === this.env.ROOM_HOST_CODE, "Incorrect host code.", 403);
       g = {
         host: secret(),
         size: b.size,

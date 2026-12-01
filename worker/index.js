@@ -1,3 +1,4 @@
+import { readJson } from "./request.js";
 import { probe } from "./wait-probe.js";
 import qrcode from "qrcode-generator";
 import { invite } from "./invite.js";
@@ -20,9 +21,24 @@ export default {
     if (u.pathname === "/api/health")
       return Response.json({ service: "codenames", version: 1 });
     if (u.pathname === "/api/rooms" && request.method === "POST") {
+      const secret = env.ROOM_HOST_CODE;
+      if (env.REQUIRE_HOST_CODE === "true" && !secret)
+        return Response.json({ error: "Room creation is not configured." }, { status: 503 });
+      let body;
+      try {
+        body = await readJson(request);
+      } catch (error) {
+        return Response.json({ error: error.message }, { status: error.status || 400 });
+      }
+      if (secret && body?.code !== secret)
+        return Response.json({ error: "Incorrect host code." }, { status: 403 });
       const id = crypto.randomUUID().replaceAll("-", "");
       const stub = env.ROOMS.get(env.ROOMS.idFromName(id));
-      const r = await stub.fetch(new Request("https://room/create", request));
+      const { mode, size, autoApprove, autoStart } = body || {};
+      const r = await stub.fetch(new Request("https://room/create", {
+        method: "POST",
+        body: JSON.stringify({ mode, size, autoApprove, autoStart }),
+      }));
       if (!r.ok) return r;
       return Response.json(
         { id, ...(await r.json()) },

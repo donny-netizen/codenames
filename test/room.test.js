@@ -20,15 +20,15 @@ function room(env = {}, refereePlaysAudio = true) {
       },
     },
   };
-  const service = new GameRoom(ctx, env);
+  const service = new GameRoom(ctx);
+  const bindings = { ...env, ROOMS: { idFromName: (name) => name, get: () => service } };
   async function req(path, body, token) {
-    const response = await service.fetch(
-      new Request("https://room/" + path, {
-        method: body ? "POST" : "GET",
-        headers: token ? { Authorization: "Bearer " + token } : {},
-        body: body ? JSON.stringify(path === "create" ? { autoApprove: false, autoStart: false, ...body } : body) : undefined,
-      }),
-    );
+    const request = new Request(path === "create" ? "https://game.example/api/rooms" : "https://room/" + path, {
+      method: body ? "POST" : "GET",
+      headers: token ? { Authorization: "Bearer " + token } : {},
+      body: body ? JSON.stringify(path === "create" ? { autoApprove: false, autoStart: false, ...body } : body) : undefined,
+    });
+    const response = path === "create" ? await worker.fetch(request, bindings) : await service.fetch(request);
     const result = { status: response.status, ...(await response.json()) };
     if (refereePlaysAudio && body && response.ok && path !== "narrated") {
       const game = service.read("game");
