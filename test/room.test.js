@@ -286,4 +286,16 @@ test("automatic live rooms start after the final introduction", async () => {
   assert.equal((await req("join", { kind: "external", label: "Extra" })).status, 409);
   assert.equal(sharesClueForm("broke", "BROKEN"), true);
   assert.equal(sharesClueForm("breaking", "BREAK"), true);
+  await req("narration", { enabled: false }, host);
+  const spy = await req("packet", null, current.agent);
+  const tile = spy.privateKey.indexOf("Assassin");
+  await req("action", { token: spy.state.token, action: { word: "Botany", count: 1, banter: "Do not publish this." } }, current.agent);
+  const guessing = await req("state");
+  const operative = seats.find((seat) => seat.id === guessing.actor);
+  await req("action", { token: guessing.token, action: { tile, banter: "This is definitely fine." } }, operative.agent);
+  const final = await req("state");
+  assert.equal(final.assassinatedTeam, guessing.team);
+  assert.equal(final.winner, guessing.team === "Red" ? "Blue" : "Red");
+  assert.deepEqual(final.log.filter((entry) => entry.kind === "banter").map((entry) => entry.text), ["This is definitely fine."]);
+
 });

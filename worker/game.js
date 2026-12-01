@@ -150,6 +150,9 @@ export function act(g, id, token, a) {
     }
     return;
   }
+  const banter = typeof a.banter === "string" ? a.banter.trim() : "";
+  check(a.banter === undefined || (typeof a.banter === "string" && banter.length <= 120),
+    "Optional banter must be at most 120 characters.");
   const pass = a.pass === true;
   let color;
   if (pass) check(g.guesses > 0, "Make one guess before passing.");
@@ -171,6 +174,8 @@ export function act(g, id, token, a) {
     seat.name,
     pass ? "Pass" : g.words[a.tile] + " · " + color,
   );
+  if (banter && !g.log.slice(-6).some((entry) => entry.kind === "banter"))
+    log(g, "banter", seat.name, banter);
   if (!pass && color !== g.team) {
     const speakerTeam = color === "Neutral" ? g.team : other(g.team);
     const spymaster = g.seats.find(
@@ -197,6 +202,8 @@ export function act(g, id, token, a) {
         );
   if (winner) {
     g.status = "finished";
+    g.winner = winner;
+    g.assassinatedTeam = color === "Assassin" ? g.team : null;
     g.actor = null;
     g.token++;
     log(g, "result", "Referee", winner + " wins.");

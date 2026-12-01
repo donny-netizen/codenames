@@ -188,14 +188,14 @@ function render(g) {
       }
     });
   }
-  renderScore(g.score);
+  renderScore(g.score, g.winner, g.assassinatedTeam);
   updatePlayback(g);
 }
-function renderScore(scores = []) {
+function renderScore(scores = [], winner, assassinatedTeam) {
   const score = $("score");
   score.hidden = scores.length === 0;
   const title = document.createElement("h3");
-  title.textContent = "Live score";
+  title.textContent = "Live score" + (winner ? " · Winner: " + winner : "");
   score.replaceChildren(title, ...scores.map(({ team, found, total }) => {
     const row = document.createElement("div");
     row.className = "score-row";
@@ -210,6 +210,11 @@ function renderScore(scores = []) {
       blocks.append(block);
     }
     row.append(label, blocks);
+    if (team === assassinatedTeam) {
+      const outcome = document.createElement("span");
+      outcome.textContent = "[Assassinated]";
+      row.append(outcome);
+    }
     return row;
   }));
 }
@@ -410,7 +415,7 @@ function commentary(entry) {
     return word + " - " + color.toLowerCase() + " card!";
   }
   if (entry.kind === "pass") return "Pass.";
-  if (["turn", "clue", "reaction", "result"].includes(entry.kind)) return entry.text;
+  if (["turn", "clue", "reaction", "banter", "result"].includes(entry.kind)) return entry.text;
   return "";
 }
 
