@@ -478,7 +478,8 @@ export class GameRoom {
     } else if (api === "fill") {
       admin();
       check(g.status === "lobby", "Bots can only fill seats in the lobby.", 409);
-      if (g.mode === "live") g.seats = g.seats.filter((seat) => seat.approved);
+      if (g.mode === "live")
+        check(g.seats.every((seat) => seat.approved), "Approve or remove pending seats before adding bots.", 409);
       while (g.seats.length < g.size) {
         g.seats.push({
           id: crypto.randomUUID(),
