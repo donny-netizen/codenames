@@ -78,6 +78,17 @@ function decision(g) {
   g.actor = ops[g.cursors[g.team]].id;
   g.token++;
 }
+// Catch common inflections and derivatives without rejecting every shared substring.
+const clueSuffixes = ["s", "es", "ed", "ing", "er", "ers", "al", "ly", "less", "ful", "ness"];
+export function sharesClueForm(clue, tile) {
+  const a = clue.toLowerCase();
+  const b = tile.toLowerCase();
+  if (a === b) return true;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return short.length >= 3 && long.startsWith(short) &&
+    clueSuffixes.includes(long.slice(short.length));
+}
+
 export function act(g, id, token, a) {
   check(
     g.status === "playing" &&
@@ -100,9 +111,9 @@ export function act(g, id, token, a) {
         !g.words.some(
           (w, i) =>
             g.reveals[i] === undefined &&
-            w.toUpperCase() === a.word.toUpperCase(),
+            sharesClueForm(a.word, w),
         ),
-      "Give one legal clue word.",
+      "Give one English clue word without using a visible tile or a form of it.",
     );
     check(
       a.count === "unlimited" ||

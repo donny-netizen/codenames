@@ -89,6 +89,9 @@ function button(parent, label, run) {
 }
 const txt = (el, t) => el.append(document.createTextNode(t));
 const cmd = (op, b) => api(op, b, data().host || data().witness);
+function seatName(seat) {
+  return seat.name ? seat.name + " (" + seat.label + ")" : seat.label;
+}
 function render(g) {
   const d = data(),
     host = g.host,
@@ -108,7 +111,7 @@ function render(g) {
         g.size +
         " seats approved.",
       ready: "Roles assigned. Referee can deal the key.",
-      playing: (actor?.name || actor?.label) + " · " + g.stage,
+      playing: (actor ? seatName(actor) : "Waiting") + " · " + g.stage,
       finished: g.log.at(-1)?.text,
     }[g.status] || "");
   $("board").replaceChildren(
@@ -131,7 +134,7 @@ function render(g) {
       e.className = "seat";
       txt(
         e,
-        (s.name || s.label) +
+        seatName(s) +
           " · " +
           (s.role
             ? s.team + " " + s.role
@@ -147,7 +150,7 @@ function render(g) {
       }
       if (host && g.mode === "live" && (g.stage === "identify" || g.status === "ready"))
         button(e, "Eject", async () => {
-          if (confirm("Eject " + (s.name || s.label) + " and reopen their seat?"))
+          if (confirm("Eject " + seatName(s) + " and reopen their seat?"))
             await cmd("eject", { id: s.id });
         });
       if ((host || s.id === me?.id) && g.status === "playing")

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { GameRoom } from "../worker/room.js";
 import worker from "../worker/index.js";
-import { assign, validateBoard } from "../worker/game.js";
+import { assign, validateBoard, sharesClueForm } from "../worker/game.js";
 
 function room(env = {}) {
   const db = new DatabaseSync(":memory:");
@@ -247,4 +247,11 @@ test("referee ejects a locked seat and introductions resume with a replacement",
   assert.equal(ready.seats[0].name, "Finch");
   await req("start", {}, host);
   assert.equal((await req("eject", { id: replacement.id }, host)).status, 409);
+});
+
+test("clues reject common forms of visible words", () => {
+  assert.equal(sharesClueForm("Postal", "POST"), true);
+  assert.equal(sharesClueForm("post", "POSTAL"), true);
+  assert.equal(sharesClueForm("posting", "POST"), true);
+  assert.equal(sharesClueForm("posterior", "POST"), false);
 });
