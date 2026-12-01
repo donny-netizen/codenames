@@ -15,7 +15,6 @@ const remember = (v, room = id) =>
   );
 let previewKey = null;
 let again = false,
-  last = -1,
   state,
   prev = "",
   running = false;
@@ -115,22 +114,6 @@ function render(g) {
       playing: actor ? "Waiting for " + seatName(actor) + " · " + ({identify:"introduction",clue:"clue",discuss:"discussion",final:"guess or pass"}[g.stage] || g.stage) : "Waiting",
       finished: g.log.at(-1)?.text,
     }[g.status] || "");
-  $("board").replaceChildren(
-    ...g.words.map((w, i) => {
-      let a = document.createElement("div");
-      const revealed = g.reveals[i];
-      const preview = host && previewKey?.[i];
-      a.className = "tile " + (revealed || preview || "") +
-        (!revealed && preview ? " preview-tile" : "");
-      txt(a, w);
-      if (revealed || preview) {
-        let small = document.createElement("small");
-        small.textContent = revealed || preview;
-        a.append(small);
-      }
-      return a;
-    }),
-  );
   $("photo").hidden = !g.hasBoardPhoto;
   $("seats").replaceChildren(
     ...g.seats.map((s) => {
@@ -199,9 +182,34 @@ function render(g) {
       }
     });
   }
+  updatePlayback(g);
+}
+function renderPlayback(g) {
+  const entries = g.log.slice(0, shownEntries);
+  const reveals = { ...g.reveals };
+  for (const entry of g.log.slice(shownEntries)) {
+    if (entry.kind === "reveal") delete reveals[g.words.indexOf(entry.text.split(" · ")[0])];
+  }
+  $("catchUp").hidden = shownEntries >= g.log.length;
+  $("board").replaceChildren(
+    ...g.words.map((w, i) => {
+      let a = document.createElement("div");
+      const revealed = reveals[i];
+      const preview = g.host && previewKey?.[i];
+      a.className = "tile " + (revealed || preview || "") +
+        (!revealed && preview ? " preview-tile" : "");
+      txt(a, w);
+      if (revealed || preview) {
+        let small = document.createElement("small");
+        small.textContent = revealed || preview;
+        a.append(small);
+      }
+      return a;
+    }),
+  );
   const list = $("log");
   list.replaceChildren(
-    ...g.log.toReversed().map((l) => {
+    ...entries.toReversed().map((l) => {
       let e = document.createElement("li"),
         s = document.createElement("strong");
       s.textContent = l.speaker;
@@ -210,13 +218,23 @@ function render(g) {
       return e;
     }),
   );
-  if (g.log.length !== last) list.scrollTop = 0;
-  if (last >= 0 && $("voice").checked && window.speechSynthesis) {
-    narrationQueue.push(...g.log.slice(last));
-    narrationQueue = narrationQueue.slice(-3);
-    speakNext();
+  list.scrollTop = 0;
+  if (g.status === "finished" && shownEntries < g.log.length) {
+    $("title").textContent = "Game room";
+    $("status").textContent = "Playing back the round";
+  } else if (g.status === "finished") {
+    $("title").textContent = "Round complete";
+    $("status").textContent = g.log.at(-1)?.text || "";
   }
-  last = g.log.length;
+}
+
+function updatePlayback(g) {
+  playbackState = g;
+  if (shownEntries < 0 || !speech || !$("voice").checked) {
+    shownEntries = g.log.length;
+  }
+  renderPlayback(g);
+  speakNext();
 }
 async function refresh() {
   if (!id) return;
@@ -289,7 +307,8 @@ $("photo").ontoggle = async () => {
     }
   }
 };
-let narrationQueue = [];
+let playbackState;
+let shownEntries = -1;
 let currentSpeech;
 const speech = window.speechSynthesis;
 const picker = $("voicePicker");
@@ -341,11 +360,42 @@ picker.onchange = () => {
   speak("Play Code Names");
 };
 $("voice").checked = localStorage.getItem("cn-narration") !== "off";
-function speakNext() {
-  if (!speech || currentSpeech || !$("voice").checked || !narrationQueue.length) return;
-  const entry = narrationQueue.shift();
-  speak(entry.speaker + ". " + entry.text);
+function commentary(entry) {
+  if (entry.kind === "reveal") {
+    const [word, color] = entry.text.split(" · ");
+    if (color === "Assassin") return word + " - assassin!";
+    if (color === "Neutral") return word + " - neutral card. Miss.";
+    return word + " - " + color.toLowerCase() + " card!";
+  }
+  if (entry.kind === "pass") return "Pass.";
+  if (["turn", "clue", "reaction", "result"].includes(entry.kind)) return entry.text;
+  return "";
 }
+
+function speakNext() {
+  if (!speech || currentSpeech || !$("voice").checked || !playbackState) return;
+  if (!$("voiceStatus").hidden) return;
+  const g = playbackState;
+  while (shownEntries < g.log.length) {
+    const text = commentary(g.log[shownEntries++]);
+    if (text) {
+      renderPlayback(g);
+      speak(text);
+      return;
+    }
+  }
+  renderPlayback(g);
+}
+
+function catchUp() {
+  if (!playbackState) return;
+  currentSpeech = null;
+  speech?.cancel();
+  shownEntries = playbackState.log.length;
+  renderPlayback(playbackState);
+}
+$("catchUp").onclick = catchUp;
+
 function speak(text) {
   const utterance = new SpeechSynthesisUtterance(text);
   const voices = speech.getVoices();
@@ -365,7 +415,9 @@ function speak(text) {
     if (event.error === "not-allowed") {
       $("voiceStatus").hidden = false;
       $("voiceStatus").textContent = "Click anywhere on the room page to enable narration.";
-    }
+      shownEntries = playbackState?.log.length ?? shownEntries;
+      if (playbackState) renderPlayback(playbackState);
+    } else speakNext();
   };
   speech.speak(utterance);
 }
@@ -378,9 +430,7 @@ document.addEventListener("click", () => {
 $("voice").onchange = () => {
   localStorage.setItem("cn-narration", $("voice").checked ? "on" : "off");
   if (!$("voice").checked) {
-    narrationQueue = [];
-    currentSpeech = null;
-    speech?.cancel();
+    catchUp();
     $("voiceStatus").hidden = true;
   }
 };

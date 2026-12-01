@@ -69,6 +69,13 @@ function newTurn(g) {
   g.clue = null;
   g.stage = "clue";
   g.actor = g.seats.find((s) => s.team === g.team && s.role === "Spymaster").id;
+  const announcements = [
+    g.team + "’s turn. Go!",
+    "Okay, " + g.team + ", you’re up.",
+    "Over to " + g.team + ".",
+  ];
+  const turn = g.log.filter((entry) => entry.kind === "turn").length;
+  log(g, "turn", "Referee", announcements[turn % announcements.length]);
   g.token++;
 }
 function decision(g) {
