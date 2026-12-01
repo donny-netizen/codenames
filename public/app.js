@@ -293,10 +293,30 @@ let narrationQueue = [];
 let currentSpeech;
 const speech = window.speechSynthesis;
 const picker = $("voicePicker");
+function recommendedVoices(voices) {
+  const preferred = [
+    /siri.*(?:voice\s*)?4\b/i, /siri/i, /premium|natural|neural/i,
+    /enhanced/i, /google.*(?:english|en-us)/i,
+    /\b(?:ava|allison|samantha|karen|daniel|serena|aria|jenny|guy|zira|david)\b/i,
+  ];
+  const rank = (voice) => {
+    const index = preferred.findIndex((pattern) => pattern.test(voice.name));
+    return index === -1 ? preferred.length + Number(!voice.default) : index;
+  };
+  return voices
+    .filter((voice) => /^en(?:[-_]|$)/i.test(voice.lang))
+    .sort((a, b) => rank(a) - rank(b))
+    .filter((voice, index, sorted) =>
+      sorted.findIndex((other) => other.name === voice.name && other.lang === voice.lang) === index,
+    )
+    .slice(0, 6);
+}
 function updateVoices() {
   const selected = localStorage.getItem("cn-voice-choice") || "";
-  picker.replaceChildren(new Option("System default", ""));
-  for (const voice of speech.getVoices())
+  const voices = recommendedVoices(speech.getVoices());
+  const label = voices.length ? "Recommended (" + voices[0].name + ")" : "Recommended";
+  picker.replaceChildren(new Option(label, ""), new Option("Browser default", "browser-default"));
+  for (const voice of voices)
     picker.add(new Option(voice.name + " (" + voice.lang + ")", voice.voiceURI));
   picker.value = Array.from(picker.options).some((o) => o.value === selected) ? selected : "";
 }
@@ -310,7 +330,10 @@ function speakNext() {
   if (!speech || currentSpeech || !$("voice").checked || !narrationQueue.length) return;
   const entry = narrationQueue.shift();
   const utterance = new SpeechSynthesisUtterance(entry.speaker + ". " + entry.text);
-  const voice = speech.getVoices().find((v) => v.voiceURI === picker.value);
+  const voices = speech.getVoices();
+  const voice = picker.value
+    ? voices.find((v) => v.voiceURI === picker.value)
+    : recommendedVoices(voices)[0];
   if (voice) utterance.voice = voice;
   currentSpeech = utterance;
   utterance.onend = () => {
