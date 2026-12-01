@@ -310,6 +310,13 @@ test("automatic live rooms start after the final introduction", async () => {
   assert.equal(resumed.role, "Operative");
   await req("action", { token: resumed.state.token, action: { tile, banter: "This is definitely fine." } }, replacement.agent);
   const final = await req("state");
+  assert.equal((await req("record")).status, 403);
+  const record = await req("record", null, host);
+  assert.equal(record.winner, final.winner);
+  assert.ok(record.events.some((entry) => Number.isInteger(entry.at)));
+  assert.equal(record.players.length, 4);
+  assert.equal(Object.hasOwn(record, "key"), false);
+  assert.ok(record.players.every((player) => !Object.hasOwn(player, "agent")));
   assert.equal(final.assassinatedTeam, guessing.team);
   assert.equal(final.winner, guessing.team === "Red" ? "Blue" : "Red");
   assert.deepEqual(final.log.filter((entry) => entry.kind === "banter").map((entry) => entry.text), ["This is definitely fine."]);
@@ -343,4 +350,22 @@ test("practice and live creation require the referee code when configured", asyn
     assert.equal((await req("create", { mode, size: 6, code: "test-only" })).status, 201);
     assert.equal((await req("board")).status, 404);
   }
+});
+
+
+test("live referee fills empty seats after an external agent joins", async () => {
+  const { req, service } = room();
+  const { host } = await req("create", { mode: "live", size: 6, autoApprove: true, autoStart: true });
+  const join = await req("join", { label: "External", kind: "external" });
+  assert.equal((await req("fill", {}, join.witness)).status, 403);
+  assert.equal((await req("fill", {}, host)).ok, true);
+  const packet = await req("packet", null, join.agent);
+  await req("action", { token: packet.state.token, action: { name: "Atlas", pick: 6, model: "Provider Example 3" } }, join.agent);
+  for (let i = 0; i < 5; i++) await service.alarm();
+  const state = await req("state");
+  assert.equal(state.stage, "clue");
+  assert.equal(state.seats.filter((seat) => seat.kind === "demo").length, 5);
+  assert.equal(state.seats.find((seat) => seat.id === join.id).model, "Provider Example 3");
+  assert.equal(new Set(state.seats.map((seat) => seat.pick)).size, 6);
+  assert.equal(new Set(state.seats.map((seat) => seat.name)).size, 6);
 });

@@ -48,7 +48,7 @@ const operatives = (g) =>
     .filter((s) => s.team === g.team && s.role === "Operative")
     .sort((a, b) => a.rank - b.rank);
 export function log(g, kind, speaker, text) {
-  g.log.push({ kind, speaker, text });
+  g.log.push({ kind, speaker, text, at: Date.now() });
 }
 export function begin(g) {
   g.team = g.key.filter((c) => c === "Red").length === 9 ? "Red" : "Blue";

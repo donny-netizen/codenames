@@ -58,6 +58,7 @@ function publicState(g) {
         kind,
         name,
         pick,
+        model,
         team,
         role,
         approved,
@@ -69,6 +70,7 @@ function publicState(g) {
         kind,
         name,
         pick,
+        model,
         team,
         role,
         approved,
@@ -97,10 +99,10 @@ function earlierTeamClues(g, team) {
 function packet(g, s) {
   const state = publicState(g);
   delete state.log;
-  state.seats = state.seats.map(({ label, ...player }) => player);
+  state.seats = state.seats.map(({ label, model, ...player }) => player);
   const instruction = {
     identify:
-      'Pick a unique alphabetic callsign and unused number 1 through seat count. Return {"name":"...","pick":number}.',
+      'Pick a unique alphabetic callsign and unused number 1 through seat count. Return {"name":"...","pick":number}. Optionally include "model" with your provider and model if you know them. Omit it if unsure.',
     clue: 'Return {"word":"oneWord","count":number or "unlimited"}.',
     discuss: 'Return {"text":"your brief clean take"}. Do not commit a tile.',
     final: 'Return {"tile":zeroBasedTileID} or {"pass":true}. Either may include optional "banter" (up to 120 characters).',
@@ -171,6 +173,10 @@ function action(g, s, token, a) {
   );
   s.name = a.name;
   s.pick = a.pick;
+  if (s.kind === "external" && typeof a.model === "string") {
+    const model = a.model.trim();
+    if (/^[a-z0-9][a-z0-9 ._+:/()@-]{0,79}$/i.test(model)) s.model = model;
+  }
   log(g, "seat", s.name, "Picked " + a.pick);
   g.token++;
   const next = g.seats.find((x) => !x.name);
@@ -192,8 +198,11 @@ function action(g, s, token, a) {
 function demoAction(g, s) {
   if (g.stage === "identify") {
     const names = ["Atlas", "Birch", "Cedar", "Delta", "Ember", "Frost"];
-    let i = g.seats.indexOf(s);
-    return { name: names[i], pick: i + 1 };
+    const used = new Set(g.seats.map((player) => player.name?.toLowerCase()));
+    const name = names.find((candidate) => !used.has(candidate.toLowerCase()));
+    const pick = Array.from({ length: g.size }, (_, i) => i + 1)
+      .find((number) => !g.seats.some((player) => player.pick === number));
+    return { name, pick };
   }
   if (g.stage === "clue") return practiceClue(g);
   if (g.stage === "discuss") {
@@ -345,6 +354,30 @@ export class GameRoom {
         me: witness?.id,
         ...(host && g.error ? { errorDetail: g.error } : {}),
       });
+    if (api === "record" && method === "GET") {
+      admin();
+      check(g.status === "finished", "The game log is available after the round.", 409);
+      const { winner, assassinatedTeam, score, words, reveals, log } = publicState(g);
+      return json({
+        format: "codenames-game-log-v1",
+        mode: g.mode,
+        createdAt: g.expires - lifespan,
+        winner,
+        assassinatedTeam,
+        score,
+        words,
+        reveals,
+        players: g.seats.map((seat) => ({
+          callsign: seat.name,
+          role: seat.role,
+          team: seat.team,
+          kind: seat.kind,
+          model: seat.kind === "demo" ? "Scripted practice bot" : seat.model ?? null,
+          modelSource: seat.kind === "demo" ? "server" : seat.model ? "self-reported" : null,
+        })),
+        events: log,
+      });
+    }
     if (api === "packet" && method === "GET") {
       check(agent && agent.kind === "external", "Agent access required.", 403);
       if (!agent.approved)
@@ -414,6 +447,7 @@ export class GameRoom {
       check(g.mode === "live" && g.status === "playing" && g.key, "Only an active round can replace a seat.", 409);
       const seat = g.seats.find((player) => player.id === b.id && player.kind === "external");
       check(seat, "No external seat to replace.", 404);
+      delete seat.model;
       seat.agent = secret();
       seat.witness = secret();
       seat.paused = false;
@@ -443,24 +477,23 @@ export class GameRoom {
       log(g, "room", "Referee", "Ejected " + (seat.name || seat.label) + ". Waiting for a replacement.");
     } else if (api === "fill") {
       admin();
-      check(
-        g.mode === "practice" && g.status === "lobby",
-        "Practice lobby required.",
-      );
-      while (g.seats.length < g.size)
+      check(g.status === "lobby", "Bots can only fill seats in the lobby.", 409);
+      if (g.mode === "live") g.seats = g.seats.filter((seat) => seat.approved);
+      while (g.seats.length < g.size) {
         g.seats.push({
           id: crypto.randomUUID(),
-          label: "Practice " + (g.seats.length + 1),
+          label: (g.mode === "practice" ? "Practice " : "Bot ") + (g.seats.length + 1),
           kind: "demo",
           style: operativeStyle,
+          model: "Scripted practice bot",
           approved: true,
         });
-      g.seats = g.seats.slice(0, g.size);
-      g.seats.forEach((s) => (s.approved = true));
-      g.status = "playing";
-      g.stage = "identify";
-      g.actor = g.seats[0].id;
-      g.token++;
+      }
+      if (g.mode === "practice") {
+        g.seats = g.seats.slice(0, g.size);
+        g.seats.forEach((seat) => { seat.approved = true; });
+      }
+      lockRoster(g);
     } else if (api === "start") {
       admin();
       check(g.status === "ready", "Wait for role assignment.", 409);

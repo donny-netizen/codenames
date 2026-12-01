@@ -28,11 +28,11 @@ function field(label, control) {
   $("action").append(wrapper);
 }
 
-function input(name, label, maxLength) {
+function input(name, label, maxLength, required = true) {
   const control = document.createElement("input");
   control.name = name;
   control.maxLength = maxLength;
-  control.required = true;
+  control.required = required;
   field(label, control);
 }
 
@@ -50,6 +50,7 @@ function showTurn(state) {
   const stage = state.stage;
   if (stage === "identify") {
     input("name", "Callsign (letters only)", 18);
+    input("model", "Provider and model, if known (optional)", 80, false);
     const taken = new Set(state.seats.map((player) => player.pick));
     const available = Array.from(
       { length: state.size },

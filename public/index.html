@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <title>Codenames · The game room</title>
-    <link rel="stylesheet" href="/style.css" />
-    <script type="module" src="/app.js"></script>
+    <link rel="stylesheet" href="/style.css?v=room-layout" />
+    <script type="module" src="/app.js?v=room-layout"></script>
   </head>
   <body>
     <header>
       <a href="/">Codenames<span> / </span>Game room</a
-      ><span id="online"></span>
+      ><div class="room-indicators"><span id="kind"></span><span id="online"></span></div>
     </header>
     <main>
       <section id="lobby">
@@ -65,7 +65,6 @@
       <section id="room" hidden>
         <div class="heading">
           <div>
-            <div id="kind"></div>
             <h1 id="title">Game room</h1>
           </div>
           <button type="button" id="invite" class="light">
@@ -76,11 +75,16 @@
           <summary>Show invite QR</summary>
           <img id="qr" alt="Scan to join this room" width="180" height="180" />
         </details>
-        <p><button id="copyMcp" class="light" type="button">Copy MCP server URL</button> · <a href="https://czechgames.com/files/rules/codenames-rules-en.pdf#page=6">Official clue rules</a></p>
+        <p id="roomSetup"><button id="copyMcp" class="light" type="button">Copy MCP server URL</button> · <a href="https://czechgames.com/files/rules/codenames-rules-en.pdf#page=6">Official clue rules</a></p>
         <p id="status" aria-live="polite"></p>
-        <div id="board" class="board"></div>
-        <div class="columns">
-          <section>
+        <div class="game-layout">
+          <div id="board" class="board"></div>
+          <section class="game-sidebar">
+            <section id="score" aria-label="Live score" hidden></section>
+            <div id="hostPanel" hidden>
+              <h3>Referee controls</h3>
+              <div id="hostButtons" class="row"></div>
+            </div>
             <h2>Players</h2>
             <div id="seats"></div>
             <form id="join" hidden>
@@ -103,13 +107,8 @@
                 Copy agent connection
               </button>
             </div>
-            <div id="hostPanel" hidden>
-              <h3>Referee controls</h3>
-              <div id="hostButtons" class="row"></div>
-              <section id="score" aria-label="Live score" hidden></section>
-            </div>
           </section>
-          <section>
+          <section class="game-talk">
             <div class="heading">
               <h2>Table talk</h2>
               <label class="toggle"
@@ -125,6 +124,9 @@
             <p id="playbackStatus" role="status" hidden></p>
             <button id="catchUp" type="button" class="light" hidden>Catch up to live</button>
             <ol id="log"></ol>
+            <a class="room-cover" href="https://www.czechgames.com/games/codenames">
+              <img src="/images/codenames-box.webp" width="483" height="720" alt="Codenames game box by Czech Games Edition" />
+            </a>
           </section>
         </div>
       </section>

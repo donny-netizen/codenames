@@ -94,6 +94,7 @@ function render(g) {
   const d = data(),
     host = g.host,
     me = g.seats.find((s) => s.id === (host ? d.id : g.me));
+  $("roomSetup").hidden = Boolean(g.score?.length);
   $("kind").textContent =
     g.mode === "practice" ? "Practice · simulated players" : "Live game";
   $("title").textContent =
@@ -125,7 +126,7 @@ function render(g) {
             : s.approved
               ? "Approved"
               : "Requested") +
-          (s.paused ? " · paused" : ""),
+          (s.model ? " · " + s.model : "") + (s.paused ? " · paused" : ""),
       );
       if (host && g.status === "lobby") {
         if (!s.approved)
@@ -175,6 +176,18 @@ function render(g) {
       });
     if (g.status === "lobby" && g.mode === "practice")
       button(h, "Seat practice players", () => cmd("fill", {}));
+    if (g.status === "lobby" && g.mode === "live")
+      button(h, "Fill empty seats with bots", () => cmd("fill", {}));
+    if (g.status === "finished")
+      button(h, "Download game log", async () => {
+        const record = await api("record", null, d.host);
+        const url = URL.createObjectURL(new Blob([JSON.stringify(record, null, 2)], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "codenames-" + id + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
     if (g.status === "ready")
       button(
         h,
@@ -193,14 +206,14 @@ function render(g) {
       }
     });
   }
-  renderScore(g.score, g.winner, g.assassinatedTeam);
+  renderScore(g.score, g.assassinatedTeam);
   updatePlayback(g);
 }
-function renderScore(scores = [], winner, assassinatedTeam) {
+function renderScore(scores = [], assassinatedTeam) {
   const score = $("score");
   score.hidden = scores.length === 0;
   const title = document.createElement("h3");
-  title.textContent = "Live score" + (winner ? " · Winner: " + winner : "");
+  title.textContent = "Live score";
   score.replaceChildren(title, ...scores.map(({ team, found, total }) => {
     const row = document.createElement("div");
     row.className = "score-row";
@@ -271,8 +284,8 @@ function renderPlayback(g) {
     $("title").textContent = "Game room";
     $("status").textContent = "Playing back the round";
   } else if (g.status === "finished") {
-    $("title").textContent = "Round complete";
-    $("status").textContent = g.log.at(-1)?.text || "";
+    $("title").textContent = g.winner ? "Round complete · " + g.winner + " wins" : "Round complete";
+    $("status").textContent = "";
   }
 }
 
