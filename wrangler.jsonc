@@ -3,6 +3,7 @@
   "name": "codenames",
   "main": "worker/index.js",
   "compatibility_date": "2026-08-01",
+  "keep_vars": true,
   "vars": { "REQUIRE_HOST_CODE": "true" },
   "assets": {
     "directory": "./public",
